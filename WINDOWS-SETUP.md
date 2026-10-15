@@ -8,7 +8,7 @@ Prefer WSL2 for this existing POSIX wrapper. If WSL is absent, obtain approval f
 
 ## 2. Obtain the toolkit
 
-Clone the selected private repository inside the WSL Linux filesystem, for example `~/code/agy-codex-workflow`, or extract the supplied ZIP there. Before publication the ZIP is the transfer route; do not invent a repository URL. Install prerequisites through their official instructions when needed. Ensure `python3` and the signed-in `codex` executable resolve inside WSL.
+Clone the private repository inside the WSL Linux filesystem: `git clone https://github.com/mark-ai-0420/agy-codex-workflow.git ~/code/agy-codex-workflow`. Sign in with the GitHub account that has access; never place tokens in the clone URL. The ZIP is an alternate copy of the same initial package. Install prerequisites through their official instructions when needed. Ensure `python3` and the signed-in `codex` executable resolve inside WSL.
 
 ## 3. Integrate without overwriting configuration
 

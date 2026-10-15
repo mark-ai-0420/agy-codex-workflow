@@ -1,6 +1,6 @@
 # AGY–Codex workflow toolkit
 
-Portable source package of the existing architect/implementation/review workflow. Runtime files are copied unchanged; this is not a newly validated Windows release.
+Portable source package of the existing architect/implementation/review workflow. The private source of truth is [mark-ai-0420/agy-codex-workflow](https://github.com/mark-ai-0420/agy-codex-workflow). Runtime files are copied unchanged; Windows acceptance remains pending.
 
 - `shared/AGENTS.md`: shared policy source; preserve project-specific rules.
 - `codex-routing/`: original wrapper, POSIX capacity controls, routes, five skills, licenses and historical source audit.
@@ -17,4 +17,4 @@ Read WINDOWS-SETUP.md before installation. Keep the repository at a stable path.
 
 The source audit describes the original Mac installation and its symlinks; those paths and discovery behavior are historical evidence, not Windows instructions. Only shared policy and the five pipeline skills are included; unrelated UI skills/plugins remain separately managed.
 
-Publication is pending repository selection, working GitHub authentication, and explicit authorization for the target branch and initial upload. No commits or pushes were performed while preparing this package.
+Clone the private repository on each computer and use SYNC.md for updates. Windows setup and WSL handoff remain to be tested on the gaming laptop.

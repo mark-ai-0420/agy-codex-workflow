@@ -1,6 +1,6 @@
 # Updates and work across computers
 
-One private repository is the authoritative source. Each computer has its own checkout, login, configuration, locks and installation record. Git syncs files; it does not sync agent conversation memory or active process state.
+The authoritative private repository is [mark-ai-0420/agy-codex-workflow](https://github.com/mark-ai-0420/agy-codex-workflow). Each computer has its own checkout, login, configuration, locks and installation record. Git syncs files; it does not sync agent conversation memory or active process state.
 
 Before updates, inspect `git status` and preserve local edits. With a clean checkout, `git pull --ff-only` fetches an approved upstream update without an automatic merge commit. If it fails or local edits exist, inspect and resolve ownership; never reset or force-pull. Review the diff from the previously installed revision, then apply scoped updates to host links/copies and rerun affected validation. Back up and obtain approval before replacing important existing configuration/instructions. Record the installed revision locally. Do not automatically update running workers or install on app startup.
 
