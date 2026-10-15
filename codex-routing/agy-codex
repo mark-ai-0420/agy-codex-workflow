@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Explicit Antigravity → Codex routing; no fallback or shell interpolation."""
+import argparse
+import datetime
+import json
+import os
+from pathlib import Path
+import shlex
+import shutil
+import sys
+
+import governance
+
+
+def fail(message):
+    raise ValueError(message)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--allow-non-git', action='store_true', help='Explicitly allow configuration work outside a Git repository; sandbox stays unchanged')
+    parser.add_argument('--workers', type=int, choices=[1, 2], default=1, help='Reserved implementation capacity including the lead; two permits one child')
+    parser.add_argument('--risk', choices=['standard', 'high'], default='standard')
+    parser.add_argument('--agy-approved', action='store_true', help='Assert AGY approved the high-risk scope recorded in the handoff; does not authorize release')
+    parser.add_argument('--route', required=True, choices=['small', 'standard', 'complex'])
+    parser.add_argument('--cd', required=True, type=Path, help='Target repository')
+    parser.add_argument('--dry-run', action='store_true', help='Validate and print argv; never start Codex')
+    parser.add_argument('--read-only', action='store_true', help='Use for reviews and analysis')
+    parser.add_argument('--review', action='store_true', help='Fresh read-only combined independent review')
+    parser.add_argument('--deep-review', action='store_true', help='Add deep review lens; requires complex route')
+    parser.add_argument('prompt', help='Task text, or - to read from stdin')
+    args = parser.parse_args()
+    if args.deep_review and args.route != 'complex':
+        fail('Deep review requires the complex route; no model substitution was made.')
+    reviewing = args.review or args.deep_review
+    if reviewing and args.workers != 1:
+        fail('Independent review uses one fresh reviewer and cannot delegate.')
+    if args.route == 'small' and args.workers != 1:
+        fail('Small tasks use one implementation worker.')
+    if args.risk == 'high' and args.route != 'complex':
+        fail('High-risk work requires the complex route.')
+    if args.risk == 'high' and not reviewing and not args.read_only and not args.agy_approved:
+        fail('High-risk implementation requires recorded AGY scope approval (--agy-approved).')
+    if args.risk == 'high' and reviewing and not args.deep_review:
+        fail('High-risk verification requires --deep-review.')
+    root = Path(__file__).resolve().parent
+    config = json.loads((root / 'routes.json').read_text())
+    if config.get('schema_version') != 1:
+        fail('Unsupported routing schema.')
+    route = config['routes'][args.route]
+    model, effort = route['model'], route['reasoning_effort']
+    if not isinstance(model, str) or not isinstance(effort, str):
+        fail('Model and effort must be strings.')
+    target = args.cd.expanduser().resolve(strict=True)
+    if not target.is_dir():
+        fail('Target must be a directory.')
+    codex = shutil.which('codex')
+    if not codex:
+        candidates = [
+            Path('/opt/homebrew/bin/codex'),
+            Path('/usr/local/bin/codex'),
+            Path.home() / '.local/bin/codex',
+            Path('/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex'),
+        ]
+        for candidate in candidates:
+            if candidate.is_file() and os.access(candidate, os.X_OK):
+                codex = str(candidate)
+                break
+    if not codex:
+        fail('codex is not on PATH. Add your installed Codex CLI to PATH.')
+    codex_home = Path(os.environ.get('CODEX_HOME', str(Path.home() / '.codex')))
+    cache = json.loads((codex_home / 'models_cache.json').read_text())
+    fetched = datetime.datetime.fromisoformat(cache['fetched_at'].replace('Z', '+00:00'))
+    age = datetime.datetime.now(datetime.timezone.utc) - fetched
+    if not datetime.timedelta(minutes=-5) <= age <= datetime.timedelta(hours=24):
+        fail('Model catalog is stale. Refresh it using Codex model/list before routing.')
+    available = [m for m in cache['models'] if m.get('visibility') == 'list']
+    selected = next((m for m in available if m.get('slug') == model), None)
+    if not selected:
+        fail('Model ' + model + ' is unavailable. Ask the user to choose a supported model: '
+             + ', '.join(m['slug'] for m in available) + '. No substitution was made.')
+    efforts = [e['effort'] for e in selected.get('supported_reasoning_levels', [])]
+    if effort not in efforts:
+        fail('Effort ' + effort + ' is unsupported for ' + model
+             + '. Ask the user to choose one of: ' + ', '.join(efforts) + '.')
+    task = sys.stdin.read() if args.prompt == '-' else args.prompt
+    if not task.strip():
+        fail('Task prompt cannot be empty.')
+    instructions = (
+        'Antigravity delegated this task via the ' + args.route + ' route. '
+        'Inspect git status before edits. Read applicable AGENTS.md, GEMINI.md, and referenced '
+        '.agents/rules/ or .agent/rules/ files. Preserve other agents’ uncommitted work. '
+        'Follow the existing handoff convention and report changed files and verification. '
+        'Do not commit, push, merge, deploy, run production migrations, or publish without '
+        'explicit user authorization and satisfied project gates. '
+    )
+    if args.route == 'small':
+        instructions += ('If scope expands beyond a bounded small change, stop and report the '
+                         'needed escalation to Antigravity; do not silently switch models. ')
+    if reviewing:
+        instructions += (
+            'You are the independent fresh-context reviewer, not the builder. Do not edit files. '
+            'Read ' + str(root / 'skills/hybrid-pipeline/SKILL.md') + '. '
+            'Inspect the exact scoped diff, relevant untracked files, connected callers, neutral '
+            'requirements and raw check results. Combine correctness, acceptance criteria, '
+            'regression/security screening and parsimony in one review. Report concrete findings '
+            'with locations, failure scenarios, severity and minimal remedies, plus coverage limits. '
+            'Do not infer approval to commit or push from a clean review. '
+        )
+        if args.deep_review:
+            instructions += ('Include ' + str(root / 'skills/thermo-nuclear-code-quality-review/SKILL.md')
+                             + ' in this same review, plus relevant security/data checks. ')
+    instructions += (
+        'Controlled autonomy: this run reserves ' + str(args.workers) + ' implementation slots including the lead. '
+        'At most one direct child is permitted when two slots are reserved; children must not delegate. '
+        'All child work shares these slots, owned files, scope, and release gates. '
+        'Do not launch other CLI sessions or use another tool to bypass capacity. '
+        'Keep one writer per file; reuse workers, report checks and stop affected work on security or architecture conflicts. '
+        'Allow at most two autonomous repair attempts per failed check cycle, then escalate. '
+    )
+    if reviewing:
+        instructions += 'Do not spawn children. All cooperating wrapped builders are frozen for this review. '
+    prompt = instructions + '\n\nDelegated task:\n' + task
+    command = [codex, 'exec', '--model', model, '-c',
+               'model_reasoning_effort=' + json.dumps(effort),
+               '--sandbox', 'read-only' if args.read_only or reviewing else 'workspace-write',
+               '--cd', str(target), '--', prompt]
+    command[2:2] = ['-c', 'agents.enabled=' + ('true' if args.workers == 2 and not reviewing else 'false'),
+                    '-c', 'agents.max_concurrent_threads_per_session=1']
+    if args.allow_non_git:
+        command.insert(2, '--skip-git-repo-check')
+    if reviewing:
+        command.insert(2, '--ephemeral')
+    if args.dry_run:
+        print(json.dumps({'route': args.route, 'model': model, 'reasoning_effort': effort,
+                          'catalog_fetched_at': cache['fetched_at'], 'independent_review': reviewing,
+                          'deep_review': args.deep_review, 'workers': args.workers,
+                          'risk': args.risk, 'budget_scope': 'cooperating machine-wide wrapped launches', 'argv': command,
+                          'shell_preview': shlex.join(command)}, indent=2, ensure_ascii=False))
+        return
+    print('Routing to ' + model + ' (' + effort + ')', file=sys.stderr)
+    sys.exit(governance.run(command, Path.home() / '.cache/agy-codex-budget', args.workers, reviewing))
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (ValueError, KeyError, OSError, TypeError) as exc:
+        print('Routing refused: ' + str(exc), file=sys.stderr)
+        sys.exit(2)
