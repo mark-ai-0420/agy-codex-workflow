@@ -11,7 +11,7 @@ Portable source package of the existing architect/implementation/review workflow
 
 Use macOS or WSL2 Python for the existing wrapper. Native Windows Python is unsupported: governance uses fcntl, POSIX permissions, inherited descriptors and process groups. WSL interoperability with AGY still requires live acceptance.
 
-No credentials, full app configuration, session history, caches or lock files are included. No software is installed by opening this package. Historical model availability in source-audit.md is not current Windows evidence; validate each signed-in account's catalog without substitutions.
+No credentials, full app configuration, session history, caches or lock files are included. Run the routing and governance contract tests with `python3 -m unittest discover -s codex-routing/tests` in macOS or WSL2. No software is installed by opening this package. Historical model availability in source-audit.md is not current Windows evidence; validate each signed-in account's catalog without substitutions.
 
 Read WINDOWS-SETUP.md before installation. Keep the repository at a stable path. The shared policy uses `<workflow-checkout>` as an installation placeholder; resolve it in the local installed copy. The copied routing skill also uses this placeholder in example commands.
 

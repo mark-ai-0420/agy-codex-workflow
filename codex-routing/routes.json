@@ -1,8 +1,69 @@
 {
-  "schema_version": 1,
-  "routes": {
-    "small": {"model": "gpt-6-luna", "reasoning_effort": "high", "description": "Bounded changes in 1–3 files with clear acceptance criteria; no architecture, security, migrations, or broad refactors."},
-    "standard": {"model": "gpt-6.1-sol", "reasoning_effort": "medium", "description": "Ordinary implementation, debugging, and reviews; preserves the existing Codex default."},
-    "complex": {"model": "gpt-6.1-sol", "reasoning_effort": "high", "description": "Architecture, security, difficult debugging, cross-module changes, and migrations."}
+  "schema_version": 2,
+  "implementation": {
+    "small": [
+      {
+        "model": "gpt-6-luna",
+        "reasoning_effort": "xhigh"
+      },
+      {
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "medium"
+      },
+      {
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "high"
+      }
+    ],
+    "standard": [
+      {
+        "model": "gpt-6-luna",
+        "reasoning_effort": "xhigh"
+      },
+      {
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "medium"
+      },
+      {
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "high"
+      }
+    ],
+    "complex": [
+      {
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "medium"
+      },
+      {
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "high"
+      }
+    ]
+  },
+  "review": {
+    "standard": [
+      {
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "low"
+      },
+      {
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "medium"
+      },
+      {
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "high"
+      }
+    ],
+    "high_risk": [
+      {
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "medium"
+      },
+      {
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "high"
+      }
+    ]
   }
 }

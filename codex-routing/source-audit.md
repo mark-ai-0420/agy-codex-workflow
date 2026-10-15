@@ -41,3 +41,7 @@ The native AGY agy-customizations documentation confirms global ~/.gemini/config
 A fresh --review/--deep-review run uses codex exec --ephemeral with read-only sandbox; no resume/fork arguments. This provides a new CLI model session, not a promise of isolation from global rules or project files. Reviewer prompts exclude builder history/verdicts. Freeze file ownership while reviewing; no technical filesystem lock is installed.
 
 Remote-push approval is an explicit human instruction gate, not a Git hook or hard network prohibition. Original commit/release/destructive-action gates remain. Normal implementation authorization is not remote publication authorization.
+
+
+## Routing schema v2 and explicit escalation (2026-10-15)
+User-approved local extension separates implementation scope from review risk. Exact signed-in model IDs are gpt-6-luna and gpt-6.1-sol. Implementation starts Luna xhigh for small/standard and Sol medium for complex/high risk; independent review starts Sol low for standard and Sol medium for high-risk/deep. Explicit higher levels end at Sol high. No automatic provider/model fallback, child-budget changes, hooks or global app-default changes. Evidence-based escalation and bounded repair/review rules are documented in shared AGENTS and both routing/pipeline skills. Catalog availability and successful live inference are distinct checks.

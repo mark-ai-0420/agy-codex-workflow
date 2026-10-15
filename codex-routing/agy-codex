@@ -23,6 +23,8 @@ def main():
     parser.add_argument('--risk', choices=['standard', 'high'], default='standard')
     parser.add_argument('--agy-approved', action='store_true', help='Assert AGY approved the high-risk scope recorded in the handoff; does not authorize release')
     parser.add_argument('--route', required=True, choices=['small', 'standard', 'complex'])
+    parser.add_argument('--escalation-level', type=int, choices=[0, 1, 2], default=0, help='Explicit profile level for this invocation; no automatic retries')
+    parser.add_argument('--escalation-reason', help='Recorded evidence for a nonzero escalation level; not authenticated approval')
     parser.add_argument('--cd', required=True, type=Path, help='Target repository')
     parser.add_argument('--dry-run', action='store_true', help='Validate and print argv; never start Codex')
     parser.add_argument('--read-only', action='store_true', help='Use for reviews and analysis')
@@ -43,11 +45,20 @@ def main():
         fail('High-risk implementation requires recorded AGY scope approval (--agy-approved).')
     if args.risk == 'high' and reviewing and not args.deep_review:
         fail('High-risk verification requires --deep-review.')
+    if args.escalation_level and not (args.escalation_reason or '').strip():
+        fail('Escalation requires a nonempty --escalation-reason recorded in the handoff.')
+    if not args.escalation_level and args.escalation_reason is not None:
+        fail('--escalation-reason requires a nonzero --escalation-level.')
     root = Path(__file__).resolve().parent
     config = json.loads((root / 'routes.json').read_text())
-    if config.get('schema_version') != 1:
+    if config.get('schema_version') != 2:
         fail('Unsupported routing schema.')
-    route = config['routes'][args.route]
+    operation = 'review' if reviewing else ('analysis' if args.read_only else 'implementation')
+    profile = ('high_risk' if args.deep_review or args.risk == 'high' else 'standard') if reviewing else args.route
+    levels = config['review' if reviewing else 'implementation'][profile]
+    if not isinstance(levels, list) or not levels or args.escalation_level >= len(levels):
+        fail('Unsupported escalation level for ' + operation + ' profile ' + profile + '. No substitution was made.')
+    route = levels[args.escalation_level]
     model, effort = route['model'], route['reasoning_effort']
     if not isinstance(model, str) or not isinstance(effort, str):
         fail('Model and effort must be strings.')
@@ -94,6 +105,16 @@ def main():
         'Do not commit, push, merge, deploy, run production migrations, or publish without '
         'explicit user authorization and satisfied project gates. '
     )
+    instructions += (
+        'Selected operation ' + operation + ', profile ' + profile + ', escalation level ' + str(args.escalation_level)
+        + ': ' + model + ' at ' + effort + '. This invocation never switches models automatically. '
+        'Read ' + str(root / 'skills/codex-routing/SKILL.md') + ' for escalation criteria. '
+        'Preserve repair counters and valid reviews across model changes. After two autonomous repairs of the same blocker, '
+        'further edits require AGY to record a materially revised approach; if that approach fails, report the blocker. '
+        'An actionable review finding goes to the builder; only a material unresolved question justifies reviewer escalation. '
+    )
+    if args.escalation_level:
+        instructions += ('Recorded escalation evidence (not authenticated approval): ' + args.escalation_reason + '\n')
     if args.route == 'small':
         instructions += ('If scope expands beyond a bounded small change, stop and report the '
                          'needed escalation to Antigravity; do not silently switch models. ')
@@ -132,13 +153,18 @@ def main():
     if reviewing:
         command.insert(2, '--ephemeral')
     if args.dry_run:
-        print(json.dumps({'route': args.route, 'model': model, 'reasoning_effort': effort,
+        print(json.dumps({'route': args.route, 'operation': operation, 'profile': profile,
+                          'escalation_level': args.escalation_level, 'escalation_reason': args.escalation_reason,
+                          'model': model, 'reasoning_effort': effort,
                           'catalog_fetched_at': cache['fetched_at'], 'independent_review': reviewing,
                           'deep_review': args.deep_review, 'workers': args.workers,
                           'risk': args.risk, 'budget_scope': 'cooperating machine-wide wrapped launches', 'argv': command,
                           'shell_preview': shlex.join(command)}, indent=2, ensure_ascii=False))
         return
-    print('Routing to ' + model + ' (' + effort + ')', file=sys.stderr)
+    print('Routing ' + operation + '/' + profile + ' level ' + str(args.escalation_level)
+          + ' to ' + model + ' (' + effort + ')', file=sys.stderr)
+    if args.escalation_level:
+        print('Escalation reason: ' + args.escalation_reason, file=sys.stderr)
     sys.exit(governance.run(command, Path.home() / '.cache/agy-codex-budget', args.workers, reviewing))
 
 
