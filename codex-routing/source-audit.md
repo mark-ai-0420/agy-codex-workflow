@@ -1,6 +1,6 @@
 # Hybrid pipeline source and compatibility audit
 
-Audited 2026-10-10, Asia/Manila. Public Markdown was downloaded from commit-pinned GitHub URLs and inspected. No installer, upstream executable, proxy, provider package, hook, or MCP server was run or installed. These are local adaptations, not full upstream installations. Repository identity is provenance, not a security certification.
+Originally audited 2026-10-10, Asia/Manila. Public Markdown was downloaded from commit-pinned GitHub URLs and inspected. The adaptation decisions below describe the package as it existed then; they are historical. On 2026-10-15, the three packaged skill files were replaced with the exact pinned upstream SKILL.md files listed below, plus the upstream Caveman README. Their current hashes were checked against the staged originals. The Codex skill-installer fetched the pinned skill folders into an isolated staging directory; no upstream plugin/runtime, proxy, provider package, hook, or MCP server was run or installed. Repository identity is provenance, not a security certification.
 
 | Source | Pinned commit | Inspected entry point | SHA-256 of inspected file |
 | --- | --- | --- | --- |
@@ -10,13 +10,36 @@ Audited 2026-10-10, Asia/Manila. Public Markdown was downloaded from commit-pinn
 | cursor/plugins | `d73344bee8cf22e53b9d5f4cf5749d38ba38c174` | [pstack/skills/architect/SKILL.md](https://github.com/cursor/plugins/blob/d73344bee8cf22e53b9d5f4cf5749d38ba38c174/pstack/skills/architect/SKILL.md) | `922238947195f2fb825e90688bb6cfa520b81a35a7bee12223c73a6cf96ae64b` |
 | michael-denyer/pstack-claude | `24c96b1eed2b07c62d0f88f0764a2954ed1d911a` | [plugins/pstack/skills/thermo-nuclear-code-quality-review/SKILL.md](https://github.com/michael-denyer/pstack-claude/blob/24c96b1eed2b07c62d0f88f0764a2954ed1d911a/plugins/pstack/skills/thermo-nuclear-code-quality-review/SKILL.md) | `35f68c89a24f690eaba7f77c637d3b7dc1cb0fc7bf17670606ffd83f074fa626` |
 
-## Decisions and compatibility
+## Current packaged skill files (verified 2026-10-15)
 
-- Caveman: Markdown skill supports concise updates and exact payloads. Local adaptation keeps clear grammar and host-required progress updates; removes sibling-command dependencies and persistent mode machinery. Root repository has mixed licensing; the skill-specific LICENSE-MIT and NOTICE were inspected. Retain LICENSE-MIT as the adaptation's LICENSE. No proxy or memory compression.
-- Ponytail: Markdown-compatible implementation guidance. Local adaptation preserves complete scope, reuse and proportionate verification. Removes argument-hint (outside the local validator's supported metadata), session-mode commands, and mandatory skipped-work footer. Parsimony joins the combined review, not a separate automatic pass.
-- PStack is ambiguous: phthomas/pstack is an independent spec-driven ps-* workflow; Cursor's Lauren Tan PStack and michael-denyer's port are a separate family. Cursor architect assumes arena/how/why skills and hardcoded non-Codex model defaults; the port has its own model sheet, routing hooks, and multi-model panel. phthomas uses CLAUDE.md capability maps and ps-* cross-references. Do not install either full stack. hybrid-pipeline adapts specification/handoff, check-before-review, fresh context, and risk weighting while retaining the existing AGY owner and routing wrapper.
-- Thermo-nuclear source's verified name is thermo-nuclear-code-quality-review, from the PStack port. The original Cursor path of that exact name returned 404 at the inspected commit; the reviewed port provides the actual skill. Local adaptation is read-only, folds into the combined reviewer, treats 1,000 lines as evidence to investigate rather than an automatic blocker, and separates structural suggestions from evidenced defects. It removes broad automatic restructuring, mandatory report-size/layout, and multi-reviewer dependencies. Maintainability is not security assurance.
-- Retain MIT attribution/license files for each adapted source. No automatic upstream updates; future revisions require a new source inspection and compatibility check.
+Each packaged SKILL.md below is byte-for-byte identical to its staged file from the pinned commit. The Caveman README is copied from the same pinned commit as supporting upstream documentation.
+
+| Source | Pinned commit | Package file | SHA-256 |
+| --- | --- | --- | --- |
+| [JuliusBrussee/caveman SKILL.md](https://github.com/JuliusBrussee/caveman/blob/2e08b9177c07bb7249a8a2d1a6758e5db281d002/skills/caveman/SKILL.md) | `2e08b9177c07bb7249a8a2d1a6758e5db281d002` | `codex-routing/skills/caveman/SKILL.md` | `415d43518f2b1a9498c15a445d4657117b129ee5e81b19454ce348439cc6672b` |
+| [JuliusBrussee/caveman README.md](https://github.com/JuliusBrussee/caveman/blob/2e08b9177c07bb7249a8a2d1a6758e5db281d002/skills/caveman/README.md) | `2e08b9177c07bb7249a8a2d1a6758e5db281d002` | `codex-routing/skills/caveman/README.md` | `e8b22f37ccb204bd00cdf98c723c0df37aeda1f5863e9ad1d634f5c839d99e5d` |
+| [DietrichGebert/ponytail SKILL.md](https://github.com/DietrichGebert/ponytail/blob/9b58c1ffb790c075ca32e70a89cf1d80588f4abf/skills/ponytail/SKILL.md) | `9b58c1ffb790c075ca32e70a89cf1d80588f4abf` | `codex-routing/skills/ponytail/SKILL.md` | `ba68ff26239c3c3b05b2a9a47ee0d9a6b93a69639a2555ec87a5d44bffaf2f0c` |
+| [michael-denyer/pstack-claude Thermo-Nuclear SKILL.md](https://github.com/michael-denyer/pstack-claude/blob/24c96b1eed2b07c62d0f88f0764a2954ed1d911a/plugins/pstack/skills/thermo-nuclear-code-quality-review/SKILL.md) | `24c96b1eed2b07c62d0f88f0764a2954ed1d911a` | `codex-routing/skills/thermo-nuclear-code-quality-review/SKILL.md` | `35f68c89a24f690eaba7f77c637d3b7dc1cb0fc7bf17670606ffd83f074fa626` |
+
+The three existing package `LICENSE` files were preserved unchanged; they were not replaced with staged files. The Caveman README refers to `ultracave` and `megacave` sibling skills that are not included in this package.
+
+## Historical adaptation decisions (2026-10-10)
+
+- Caveman: the former local adaptation kept clear grammar and host-required progress updates, while removing sibling-command dependencies and persistent-mode machinery. The adaptation retained its skill-specific MIT license. No proxy or memory compression was included.
+- Ponytail: the former local adaptation preserved complete scope, reuse, and proportionate verification. It removed argument-hint metadata, session-mode commands, and the mandatory skipped-work footer. Parsimony was handled by the combined review rather than a separate automatic pass.
+- PStack: phthomas/pstack is an independent spec-driven ps-* workflow; Cursor's Lauren Tan PStack and michael-denyer's port are a separate family. Cursor architect assumes arena/how/why skills and hardcoded non-Codex model defaults; the port has its own model sheet, routing hooks, and multi-model panel. phthomas uses CLAUDE.md capability maps and ps-* cross-references. Do not install either full stack. The still-packaged hybrid-pipeline skill adapts specification/handoff, check-before-review, fresh context, and risk weighting while retaining the existing AGY owner and routing wrapper.
+- Thermo-Nuclear: the former local adaptation was read-only, folded into the combined reviewer, treated 1,000 lines as evidence to investigate rather than an automatic blocker, and separated structural suggestions from evidenced defects. It removed broad automatic restructuring, mandatory report-size/layout, and multi-reviewer dependencies. Maintainability is not security assurance.
+- The former adapted package retained MIT attribution/license files for each source. There are no automatic upstream updates; future revisions require a new source inspection and compatibility check.
+
+## Compatibility with the one read-only review
+
+The packaged skill text is unmodified. The existing shared policy and hybrid-pipeline contract govern the workflow where the upstream text assumes host capabilities or actions that this wrapper does not provide. The required package review is one fresh, combined, read-only session: no children, no edits, and no report-file writes.
+
+- Caveman's `/caveman ultra` and `/caveman wenyan` aliases point to sibling skills absent from this package. Its mode-status behavior also refers to hook values or persistent host state; neither is guaranteed in an ephemeral review session.
+- Ponytail describes session-persistent modes and levels and asks for a skipped-work/risk footer in every reply. The wrapper's ephemeral reviewer has no persistent mode contract, and its neutral combined-review output follows the review contract.
+- Thermo-Nuclear requests a directory of summary and subsystem report files, describes parallel reviewer reports, and sets presumptive blockers for structural heuristics. The wrapper's reviewer is read-only, has no child reviewers, and returns one combined result. Apply its maintainability lens within that result; do not write report files, fan out reviewers, or treat a heuristic alone as an evidenced defect.
+
+These are observed workflow conflicts, not edits to or claims about upstream content. For execution, use the shared rules and hybrid-pipeline review contract; preserve concrete findings, evidence, and coverage limits in the single review result.
 
 ## Model/settings evidence
 
