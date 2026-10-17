@@ -5,7 +5,7 @@ description: Route AGY delegation to verified Codex CLI implementation or indepe
 
 # Verified model routing
 
-Use `python3 <workflow-checkout>/codex-routing/agy-codex` in macOS or WSL2. Replace `<workflow-checkout>` with the absolute path to this repository. Native Windows Python is unsupported by the current POSIX governance module. Keep the wrapper, `governance.py`, `routes.json`, and skills together. Read the sibling `routes.json`: schema version 2 separates implementation scope from review risk. These are delegated CLI settings, not changes to AGY's model or unrelated app defaults.
+Use `python3 <workflow-checkout>/codex-routing/agy-codex` on POSIX or `python <workflow-checkout>/codex-routing/agy-codex` with native Windows Python 3.11+. Replace `<workflow-checkout>` with the installed absolute path. Keep the wrapper, both governance modules, `routes.json`, and skills together. Windows requires native codex.exe (the npm package layout is supported); shell shims are never used to pass task text. Read the sibling `routes.json`: schema version 2 separates implementation scope from review risk. These are delegated CLI settings, not changes to AGY's model or unrelated app defaults.
 
 | Operation/profile | Level 0 | Level 1 | Level 2 |
 | --- | --- | --- | --- |
@@ -14,16 +14,16 @@ Use `python3 <workflow-checkout>/codex-routing/agy-codex` in macOS or WSL2. Repl
 | Independent review: standard | gpt-6.1-sol / low | gpt-6.1-sol / medium | gpt-6.1-sol / high |
 | Independent review: high_risk or deep | gpt-6.1-sol / medium | gpt-6.1-sol / high | unavailable |
 
-`small` remains bounded, one worker, no architecture/security/migrations/broad refactor. `standard` covers ordinary scoped features and debugging. Known architectural, security, migration, concurrency and sensitive-contract work starts `complex`; high-risk work also needs recorded AGY scope approval. Choose actual risk, not file count or prompt keywords.
+`small` remains bounded, no architecture/security/migrations/broad refactor. `standard` covers ordinary scoped features and debugging. Known architectural, security, migration, concurrency and sensitive-contract work starts `complex`; high-risk work also needs recorded AGY scope approval. Choose actual risk, not file count or prompt keywords.
 
 ## Invocation and compatibility
 
-Inspect Git status/diffs and read applicable AGENTS.md, GEMINI.md, referenced rules and the existing handoff. Record repository/branch, goal, owned files, allocation, criteria and checks. Reuse project conventions; assign one writer per file.
+Inspect Git status/diffs and read applicable AGENTS.md, GEMINI.md, referenced rules and the existing handoff. Record repository/branch, goal, owned files, lead, criteria and checks. Reuse project conventions; assign one writer per file.
 
 Validate first, then repeat without `--dry-run`:
 
 ```sh
-agy-codex --route standard --workers 1 --cd /absolute/repository --dry-run 'Task, scope, acceptance criteria and checks'
+agy-codex --route standard --cd /absolute/repository --dry-run 'Task, scope, acceptance criteria and checks'
 agy-codex --route standard --review --cd /absolute/repository --dry-run 'Neutral requirements, exact diff scope, connected callers and raw checks'
 agy-codex --route complex --risk high --agy-approved --cd /absolute/repository --dry-run 'Approved high-risk scope and checks'
 agy-codex --route complex --risk high --deep-review --cd /absolute/repository --dry-run 'High-risk review scope and raw evidence'
@@ -49,7 +49,7 @@ For a higher level, add `--escalation-level N --escalation-reason 'Observed evid
 
 Read `../hybrid-pipeline/SKILL.md`. After relevant mechanical checks pass, stop all writers and capture the integrated diff, including relevant untracked files. Start ONE fresh ephemeral read-only review with neutral requirements, scoped diff/callers and raw check results; no builder history/verdict. Keep unchanged verdicts, review only modified deltas/affected contracts, and never stack generic/Ponytail/thermo reviews. High-risk/deep review includes the thermo-nuclear lens plus relevant security/data checks in that same review. A review cannot establish a blocked essential check.
 
-Use `--workers 1` by default; `--workers 2` permits a lead plus at most one direct child, with no child delegation. Cooperative machine-wide locks preserve two implementation slots and one reserved verification slot; manually account for direct CLI/app/Work launches outside those locks. Review freezes cooperating builders, has no children and cannot use `--workers 2`. Preserve sandbox and native child caps. High-risk implementation uses `--risk high --agy-approved`; approval is a recorded assertion, not authenticated release authority.
+Implementation enables native agents with no custom concurrent-thread count, delegation-depth limit or global worker budget. One implementation lead owns each checkout and coordinates one writer per file; additional leads use separate worktrees. Use subagents when task complexity warrants them, assigning disjoint file ownership. The lead coordinates whole-worktree mutations and dependency/lockfile installs; descendants must not run those operations independently. Read-only analysis subagents remain read-only researchers. --workers is obsolete and rejected with migration guidance. Wrapped analysis, builders and reviewers share one exclusive lock per canonical checkout; busy launches fail immediately and identify that checkout. Stop all lead/descendant/direct writers in the reviewed checkout; unrelated projects/worktrees continue. Reviews remain fresh, ephemeral, read-only and child-free. Direct app/CLI/Work sessions follow the same policy wherever instructions load but do not automatically acquire locks; manually check ownership before launch/review. Non-Git overlapping directories and cross-machine activity require manual coordination. Preserve sandbox and process containment. High-risk implementation uses --risk high --agy-approved; approval is an assertion, not release authority.
 
 Explicit confirmed Codex usage exhaustion follows the existing AGY takeover procedure in `../hybrid-pipeline/SKILL.md`. Preserve partial work, confirm writers stopped, transfer ownership, retain independent review and recheck availability before retrying. Generic errors are not exhaustion. This wrapper does not start AGY or install a retry scheduler.
 

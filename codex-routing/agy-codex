@@ -5,21 +5,62 @@ import datetime
 import json
 import os
 from pathlib import Path
+import platform
 import shlex
 import shutil
 import sys
 
 import governance
 
+if os.name == 'nt':
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        stream.reconfigure(encoding='utf-8')
+
 
 def fail(message):
     raise ValueError(message)
 
 
+def find_codex():
+    if os.name == 'nt':
+        from governance_windows import absolute_path_entries
+        for directory in absolute_path_entries():
+            executable = directory / 'codex.exe'
+            if executable.is_file():
+                return str(executable)
+            shim = directory / 'codex.cmd'
+            if not shim.is_file():
+                continue
+            architecture = 'arm64' if platform.machine().lower() in ('arm64', 'aarch64') else 'x64'
+            triple = 'aarch64' if architecture == 'arm64' else 'x86_64'
+            candidate = (Path(shim).parent / 'node_modules/@openai/codex/node_modules/@openai'
+                         / ('codex-win32-' + architecture) / 'vendor'
+                         / (triple + '-pc-windows-msvc') / 'bin/codex.exe')
+            if candidate.is_file():
+                return str(candidate)
+        local = os.environ.get('LOCALAPPDATA', '')
+        if local and Path(local).is_absolute():
+            desktop_codex = Path(local) / 'OpenAI/Codex/bin'
+            candidates = [exe for exe in desktop_codex.glob('*/codex.exe') if exe.is_file()]
+            if candidates:
+                # Desktop build directories are hashes, not sortable version numbers.
+                return str(max(candidates, key=lambda exe: (exe.stat().st_mtime_ns, str(exe).casefold(), str(exe))))
+        fail('Native codex.exe not found. Install Codex CLI with its native Windows package; shell shims are not executed.')
+    executable = shutil.which('codex')
+    if executable:
+        return executable
+    for candidate in (Path('/opt/homebrew/bin/codex'), Path('/usr/local/bin/codex'),
+                      Path.home() / '.local/bin/codex',
+                      Path('/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex')):
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
+    fail('codex is not on PATH. Add your installed Codex CLI to PATH.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--allow-non-git', action='store_true', help='Explicitly allow configuration work outside a Git repository; sandbox stays unchanged')
-    parser.add_argument('--workers', type=int, choices=[1, 2], default=1, help='Reserved implementation capacity including the lead; two permits one child')
+    parser.add_argument('--workers', nargs='?', const='', help=argparse.SUPPRESS)
     parser.add_argument('--risk', choices=['standard', 'high'], default='standard')
     parser.add_argument('--agy-approved', action='store_true', help='Assert AGY approved the high-risk scope recorded in the handoff; does not authorize release')
     parser.add_argument('--route', required=True, choices=['small', 'standard', 'complex'])
@@ -27,18 +68,16 @@ def main():
     parser.add_argument('--escalation-reason', help='Recorded evidence for a nonzero escalation level; not authenticated approval')
     parser.add_argument('--cd', required=True, type=Path, help='Target repository')
     parser.add_argument('--dry-run', action='store_true', help='Validate and print argv; never start Codex')
-    parser.add_argument('--read-only', action='store_true', help='Use for reviews and analysis')
+    parser.add_argument('--read-only', action='store_true', help='Research/read-only analysis; does not claim independent review')
     parser.add_argument('--review', action='store_true', help='Fresh read-only combined independent review')
     parser.add_argument('--deep-review', action='store_true', help='Add deep review lens; requires complex route')
     parser.add_argument('prompt', help='Task text, or - to read from stdin')
     args = parser.parse_args()
+    if args.workers is not None:
+        fail('--workers is obsolete; remove it. Builders use native subagent scheduling and a per-checkout exclusive lock.')
     if args.deep_review and args.route != 'complex':
         fail('Deep review requires the complex route; no model substitution was made.')
     reviewing = args.review or args.deep_review
-    if reviewing and args.workers != 1:
-        fail('Independent review uses one fresh reviewer and cannot delegate.')
-    if args.route == 'small' and args.workers != 1:
-        fail('Small tasks use one implementation worker.')
     if args.risk == 'high' and args.route != 'complex':
         fail('High-risk work requires the complex route.')
     if args.risk == 'high' and not reviewing and not args.read_only and not args.agy_approved:
@@ -50,7 +89,7 @@ def main():
     if not args.escalation_level and args.escalation_reason is not None:
         fail('--escalation-reason requires a nonzero --escalation-level.')
     root = Path(__file__).resolve().parent
-    config = json.loads((root / 'routes.json').read_text())
+    config = json.loads((root / 'routes.json').read_text(encoding='utf-8'))
     if config.get('schema_version') != 2:
         fail('Unsupported routing schema.')
     operation = 'review' if reviewing else ('analysis' if args.read_only else 'implementation')
@@ -65,22 +104,10 @@ def main():
     target = args.cd.expanduser().resolve(strict=True)
     if not target.is_dir():
         fail('Target must be a directory.')
-    codex = shutil.which('codex')
-    if not codex:
-        candidates = [
-            Path('/opt/homebrew/bin/codex'),
-            Path('/usr/local/bin/codex'),
-            Path.home() / '.local/bin/codex',
-            Path('/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex'),
-        ]
-        for candidate in candidates:
-            if candidate.is_file() and os.access(candidate, os.X_OK):
-                codex = str(candidate)
-                break
-    if not codex:
-        fail('codex is not on PATH. Add your installed Codex CLI to PATH.')
+    checkout, lock_directory = governance.checkout_lock(target, args.allow_non_git)
+    codex = find_codex()
     codex_home = Path(os.environ.get('CODEX_HOME', str(Path.home() / '.codex')))
-    cache = json.loads((codex_home / 'models_cache.json').read_text())
+    cache = json.loads((codex_home / 'models_cache.json').read_text(encoding='utf-8'))
     fetched = datetime.datetime.fromisoformat(cache['fetched_at'].replace('Z', '+00:00'))
     age = datetime.datetime.now(datetime.timezone.utc) - fetched
     if not datetime.timedelta(minutes=-5) <= age <= datetime.timedelta(hours=24):
@@ -132,40 +159,52 @@ def main():
             instructions += ('Include ' + str(root / 'skills/thermo-nuclear-code-quality-review/SKILL.md')
                              + ' in this same review, plus relevant security/data checks. ')
     instructions += (
-        'Controlled autonomy: this run reserves ' + str(args.workers) + ' implementation slots including the lead. '
-        'At most one direct child is permitted when two slots are reserved; children must not delegate. '
-        'All child work shares these slots, owned files, scope, and release gates. '
-        'Do not launch other CLI sessions or use another tool to bypass capacity. '
-        'Keep one writer per file; reuse workers, report checks and stop affected work on security or architecture conflicts. '
+        'Native subagent scheduling controls concurrency; no custom worker-count cap is imposed. '
+        'Builders choose task-appropriate native agents and use native delegation depth. '
+        'Descendants share scope and release gates. Do not launch other CLI sessions to bypass the checkout lock. '
+        'Assign disjoint file ownership with one writer per file; reuse workers and coordinate integration. '
+        'Descendants must coordinate worktree-wide mutations and dependency installation with the lead before acting. '
+        'Report checks and stop affected work on security or architecture conflicts. '
         'Allow at most two autonomous repair attempts per failed check cycle, then escalate. '
     )
     if reviewing:
-        instructions += 'Do not spawn children. All cooperating wrapped builders are frozen for this review. '
+        instructions += 'Do not spawn children. The checkout lock excludes cooperating wrapped leads and reviewers during this review. '
+    elif args.read_only:
+        instructions += 'This is research/read-only analysis. Do not edit files or install dependencies. '
     prompt = instructions + '\n\nDelegated task:\n' + task
     command = [codex, 'exec', '--model', model, '-c',
                'model_reasoning_effort=' + json.dumps(effort),
                '--sandbox', 'read-only' if args.read_only or reviewing else 'workspace-write',
                '--cd', str(target), '--', prompt]
-    command[2:2] = ['-c', 'agents.enabled=' + ('true' if args.workers == 2 and not reviewing else 'false'),
-                    '-c', 'agents.max_concurrent_threads_per_session=1']
+    command[2:2] = ['-c', 'agents.enabled=' + ('false' if reviewing else 'true')]
+    if os.name == 'nt':
+        command[2:2] = ['-c', 'windows.sandbox="unelevated"',
+                        '-c', 'features.prefer_mxc=false']
     if args.allow_non_git:
         command.insert(2, '--skip-git-repo-check')
     if reviewing:
+        command[2:2] = ['-c', 'features.multi_agent_v2=false']
         command.insert(2, '--ephemeral')
     if args.dry_run:
         print(json.dumps({'route': args.route, 'operation': operation, 'profile': profile,
                           'escalation_level': args.escalation_level, 'escalation_reason': args.escalation_reason,
                           'model': model, 'reasoning_effort': effort,
                           'catalog_fetched_at': cache['fetched_at'], 'independent_review': reviewing,
-                          'deep_review': args.deep_review, 'workers': args.workers,
-                          'risk': args.risk, 'budget_scope': 'cooperating machine-wide wrapped launches', 'argv': command,
-                          'shell_preview': shlex.join(command)}, indent=2, ensure_ascii=False))
+                          'deep_review': args.deep_review,
+                          'native_subagents': not reviewing, 'native_concurrency': 'native default', 'native_depth': 'native default',
+                          'checkout': str(checkout), 'lock_directory': str(lock_directory),
+                          'risk': args.risk, 'lock_scope': 'one lead or reviewer per canonical checkout', 'argv': command,
+                          'shell_preview': None if os.name == 'nt' else shlex.join(command)}, indent=2, ensure_ascii=False))
         return
     print('Routing ' + operation + '/' + profile + ' level ' + str(args.escalation_level)
           + ' to ' + model + ' (' + effort + ')', file=sys.stderr)
     if args.escalation_level:
         print('Escalation reason: ' + args.escalation_reason, file=sys.stderr)
-    sys.exit(governance.run(command, Path.home() / '.cache/agy-codex-budget', args.workers, reviewing))
+    try:
+        result = governance.run(command, lock_directory, reviewing)
+    except ValueError as exc:
+        fail('Checkout ' + str(checkout) + ': ' + str(exc))
+    sys.exit(result)
 
 
 if __name__ == '__main__':

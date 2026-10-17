@@ -20,15 +20,20 @@ class RoutingTests(unittest.TestCase):
         self.package.mkdir()
         for name in ['agy-codex', 'routes.json']:
             shutil.copy2(ROOT / name, self.package / name)
-        # Exercise complete subprocess argv construction without production admission locks.
-        (self.package / 'governance.py').write_text(
-            'import json,os\ndef run(command,directory,workers,reviewing):\n'
-            ' print(json.dumps({"argv":command,"workers":workers,"reviewing":reviewing}))\n'
-            ' return int(os.environ.get("ROUTING_TEST_EXIT","0"))\n')
+        for name in ['governance.py', 'governance_windows.py']:
+            shutil.copy2(ROOT / name, self.package / name)
+        # Keep real checkout resolution, replacing only process execution.
+        with (self.package / 'governance.py').open('a') as stream:
+            stream.write('\nimport json\ndef run(command,directory,reviewing=False):\n'
+                         ' print(json.dumps({"argv":command,"reviewing":reviewing}))\n'
+                         ' return int(os.environ.get("ROUTING_TEST_EXIT","0"))\n')
         self.bin = self.base / 'bin'
         self.bin.mkdir()
-        executable = self.bin / 'codex'
-        executable.write_text('#!/bin/sh\nexit 99\n')
+        executable = self.bin / ('codex.exe' if os.name == 'nt' else 'codex')
+        if os.name == 'nt':
+            shutil.copy2(sys.executable, executable)
+        else:
+            executable.write_text('#!/bin/sh\nexit 99\n')
         executable.chmod(0o755)
         self.home = self.base / 'catalog'
         self.home.mkdir()
@@ -38,7 +43,7 @@ class RoutingTests(unittest.TestCase):
                                  for name, efforts in [('gpt-6-luna', ['xhigh']),
                                                        ('gpt-6.1-sol', ['low', 'medium', 'high'])]]}
         self.write_cache()
-        self.env = dict(os.environ, CODEX_HOME=str(self.home), PATH=str(self.bin)+os.pathsep+os.environ['PATH'])
+        self.env = dict(os.environ, CODEX_HOME=str(self.home), LOCALAPPDATA=str(self.base / "localappdata"), PATH=str(self.bin)+os.pathsep+os.environ['PATH'], PYTHONUTF8='1')
 
     def tearDown(self):
         self.temp.cleanup()
@@ -47,11 +52,11 @@ class RoutingTests(unittest.TestCase):
         (self.home / 'models_cache.json').write_text(json.dumps(self.cache))
 
     def run_wrapper(self, *flags, prompt='neutral task', stdin=None, dry=True, env=None):
-        command = [sys.executable, str(self.package / 'agy-codex'), '--cd', str(self.base)]
+        command = [sys.executable, str(self.package / 'agy-codex'), '--cd', str(self.base), '--allow-non-git']
         if dry:
             command.append('--dry-run')
         command += list(flags) + ['--', prompt]
-        return subprocess.run(command, input=stdin, capture_output=True, text=True, env=env or self.env)
+        return subprocess.run(command, input=stdin, capture_output=True, text=True, encoding='utf-8', env=env or self.env, cwd=self.base)
 
     def result(self, *flags, **kwargs):
         r = self.run_wrapper(*flags, **kwargs)
@@ -95,16 +100,24 @@ class RoutingTests(unittest.TestCase):
         for level in ['-1','3']:
             self.refused('--route','standard','--escalation-level',level,'--escalation-reason','evidence')
 
-    def test_high_risk_and_capacity_gates(self):
+    def test_high_risk_and_native_scheduling(self):
         self.refused('--route','complex','--risk','high')
         self.refused('--route','standard','--risk','high','--agy-approved')
         self.refused('--route','complex','--risk','high','--review')
         self.refused('--route','standard','--deep-review')
         self.refused('--route','standard','--review','--workers','2')
         self.refused('--route','small','--workers','2')
-        d=self.result('--route','standard','--workers','2')
+        self.assertIn('obsolete',self.refused('--route','standard','--workers','1'))
+        d=self.result('--route','standard')
         self.assertIn('agents.enabled=true',d['argv'])
-        self.assertIn('agents.max_concurrent_threads_per_session=1',d['argv'])
+        self.assertFalse(any('multi_agent_v2=' in a for a in d['argv']))
+        self.assertFalse(any('max_depth' in a for a in d['argv']))
+        self.assertFalse(any('max_concurrent_threads' in a for a in d['argv']))
+        self.assertNotIn('workers',d)
+        self.assertEqual(d['native_concurrency'],'native default')
+        self.assertEqual(d['native_depth'],'native default')
+        self.assertNotIn('max_depth',d)
+        self.assertEqual(Path(d['checkout']), self.base.resolve())
 
     def test_review_is_ephemeral_readonly_childfree_and_deep_has_lens(self):
         for flags in [['--review'],['--deep-review','--risk','high']]:
@@ -112,14 +125,31 @@ class RoutingTests(unittest.TestCase):
             self.assertIn('--ephemeral',d['argv'])
             self.assertEqual(d['argv'][d['argv'].index('--sandbox')+1],'read-only')
             self.assertIn('agents.enabled=false',d['argv'])
+            self.assertIn('features.multi_agent_v2=false',d['argv'])
             self.assertNotIn('resume',d['argv']);self.assertNotIn('fork',d['argv'])
             if '--deep-review' in flags:self.assertIn('thermo-nuclear-code-quality-review',d['argv'][-1])
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows sandbox selection')
+    def test_windows_launch_pins_unelevated_without_mxc(self):
+        for flags in [[], ['--review'], ['--read-only']]:
+            d = self.result('--route', 'standard', *flags)
+            self.assertIn('windows.sandbox="unelevated"', d['argv'])
+            self.assertIn('features.prefer_mxc=false', d['argv'])
+            expected = 'read-only' if flags else 'workspace-write'
+            self.assertEqual(d['argv'][d['argv'].index('--sandbox') + 1], expected)
 
     def test_analysis_retains_implementation_profile_and_no_review_claim(self):
         d=self.result('--route','standard','--read-only','--allow-non-git')
         self.assertEqual((d['operation'],d['profile'],d['model']),('analysis','standard','gpt-6-luna'))
         self.assertFalse(d['independent_review']);self.assertNotIn('--ephemeral',d['argv'])
         self.assertIn('--skip-git-repo-check',d['argv'])
+        self.assertIn('This is research/read-only analysis. Do not edit files or install dependencies.',d['argv'][-1])
+
+    def test_delegation_prompt_preserves_native_capacity_and_coordinates_mutations(self):
+        prompt = self.result('--route', 'standard')['argv'][-1]
+        self.assertIn('task-appropriate native agents', prompt)
+        self.assertIn('disjoint file ownership', prompt)
+        self.assertIn('coordinate worktree-wide mutations and dependency installation with the lead', prompt)
 
     def test_literal_stdin_reason_and_one_invocation_exit_propagation(self):
         marker=self.base/'must-not-exist'
@@ -132,12 +162,20 @@ class RoutingTests(unittest.TestCase):
         r=self.run_wrapper(*flags,prompt='-',stdin=text,dry=False,env=env)
         self.assertEqual(r.returncode,7,r.stderr)
         capture=json.loads(r.stdout);self.assertEqual(capture['argv'],d['argv'])
-        self.assertEqual(capture['workers'],1);self.assertFalse(capture['reviewing'])
+        self.assertFalse(capture['reviewing'])
         self.assertFalse(marker.exists())
 
     def test_dry_run_never_calls_governance(self):
-        (self.package/'governance.py').write_text('def run(*args):\n raise RuntimeError("must not launch")\n')
+        with (self.package/'governance.py').open('a') as stream:
+            stream.write('\ndef run(*args):\n raise RuntimeError("must not launch")\n')
         self.result('--route','standard')
+
+    def test_busy_error_identifies_canonical_checkout(self):
+        with (self.package/'governance.py').open('a') as stream:
+            stream.write('\ndef run(*args):\n raise ValueError("Checkout lock busy; a lead or reviewer is already active.")\n')
+        error = self.refused('--route','standard',dry=False)
+        self.assertIn(str(self.base.resolve()),error)
+        self.assertIn('Checkout lock busy',error)
 
     def test_invalid_catalog_and_schema_fail_without_fallback(self):
         self.cache['models'][0]['supported_reasoning_levels']=[];self.write_cache()
@@ -155,6 +193,86 @@ class RoutingTests(unittest.TestCase):
         self.refused('--route','standard',prompt=' ')
         self.refused('--route','standard',prompt='-',stdin='')
         self.refused('--route','standard','--cd',str(self.base/'missing'))
+
+    @unittest.skipUnless(os.name == 'nt', 'Native npm executable resolution')
+    def test_windows_npm_resolution_avoids_shell_shim(self):
+        import platform
+        architecture = 'arm64' if platform.machine().lower() in ('arm64','aarch64') else 'x64'
+        triple = 'aarch64' if architecture == 'arm64' else 'x86_64'
+        package = (self.bin / 'node_modules/@openai/codex/node_modules/@openai'
+                   / ('codex-win32-' + architecture) / 'vendor'
+                   / (triple + '-pc-windows-msvc') / 'bin/codex.exe')
+        package.parent.mkdir(parents=True)
+        (self.bin / 'codex.exe').rename(package)
+        (self.bin / 'codex.cmd').write_text('@echo SHOULD_NOT_RUN')
+        env = dict(self.env, PATH=str(self.bin) + os.pathsep + str(Path(shutil.which('git')).parent))
+        result = self.result('--route','standard',env=env)
+        self.assertEqual(Path(result['argv'][0]), package)
+        package.unlink()
+        self.assertIn('Native codex.exe not found',self.refused('--route','standard',env=env))
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows absolute executable discovery')
+    def test_windows_localappdata_must_be_absolute(self):
+        # A plausible desktop executable under CWD must never become a fallback.
+        fake = self.base / 'OpenAI/Codex/bin/hash/codex.exe'
+        fake.parent.mkdir(parents=True)
+        fake.touch()
+        relative = self.base / 'relative-localappdata/OpenAI/Codex/bin/hash/codex.exe'
+        relative.parent.mkdir(parents=True)
+        relative.touch()
+        git_bin = str(Path(shutil.which('git')).parent)
+        (self.bin / 'codex.exe').unlink()
+        for local in (None, '', '.', 'relative-localappdata'):
+            with self.subTest(local=local):
+                env = dict(self.env, PATH=git_bin)
+                if local is None:
+                    env.pop('LOCALAPPDATA', None)
+                else:
+                    env['LOCALAPPDATA'] = local
+                self.assertIn('Native codex.exe not found', self.refused('--route', 'standard', env=env))
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows absolute executable discovery')
+    def test_windows_relative_and_empty_path_entries_are_ignored(self):
+        # Run at the fixture root to exercise actual implicit CWD search behavior.
+        (self.base / 'codex.exe').touch()
+        relative = self.base / 'relative-bin'
+        relative.mkdir()
+        (relative / 'codex.exe').touch()
+        env = dict(self.env, PATH=os.pathsep.join(['', '.', 'relative-bin', str(self.bin), str(Path(shutil.which('git')).parent)]))
+        command = [sys.executable, str(self.package / 'agy-codex'), '--cd', str(self.base),
+                   '--allow-non-git', '--dry-run', '--route', 'standard', 'task']
+        result = subprocess.run(command, cwd=self.base, env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(Path(json.loads(result.stdout)['argv'][0]), self.bin / 'codex.exe')
+        (self.bin / 'codex.exe').unlink()
+        result = subprocess.run(command, cwd=self.base, env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn('Native codex.exe not found', result.stderr)
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows quoted absolute PATH entries')
+    def test_windows_quoted_absolute_path_entry_is_honored(self):
+        env = dict(self.env, PATH=os.pathsep.join([' "" ', ' "." ', ' "relative-bin" ',
+                                                 ' "' + str(self.bin) + '" ',
+                                                 str(Path(shutil.which('git')).parent)]))
+        self.assertEqual(Path(self.result('--route', 'standard', env=env)['argv'][0]), self.bin / 'codex.exe')
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows absolute executable discovery')
+    def test_windows_path_precedes_deterministic_desktop_fallback(self):
+        desktop = Path(self.env['LOCALAPPDATA']) / 'OpenAI/Codex/bin'
+        candidates = [desktop / name / 'codex.exe' for name in ('fff-hash', 'aaa-hash', 'bbb-hash')]
+        for index, exe in enumerate(candidates):
+            exe.parent.mkdir(parents=True)
+            exe.touch()
+            os.utime(exe, ns=(1000000000, 1000000000 if index == 0 else 2000000000))
+        self.assertEqual(Path(self.result('--route', 'standard')['argv'][0]), self.bin / 'codex.exe')
+        first = self.base / 'first-bin'
+        first.mkdir()
+        (first / 'codex.exe').touch()
+        env = dict(self.env, PATH=str(first) + os.pathsep + self.env['PATH'])
+        self.assertEqual(Path(self.result('--route', 'standard', env=env)['argv'][0]), first / 'codex.exe')
+        (self.bin / 'codex.exe').unlink()
+        fallback_env = dict(self.env, PATH=str(self.bin) + os.pathsep + str(Path(shutil.which('git')).parent))
+        self.assertEqual(Path(self.result('--route', 'standard', env=fallback_env)['argv'][0]), candidates[2])
 
 
 if __name__=='__main__':
