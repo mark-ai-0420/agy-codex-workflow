@@ -70,14 +70,17 @@ def main():
     parser.add_argument('--dry-run', action='store_true', help='Validate and print argv; never start Codex')
     parser.add_argument('--read-only', action='store_true', help='Research/read-only analysis; does not claim independent review')
     parser.add_argument('--review', action='store_true', help='Fresh read-only combined independent review')
+    parser.add_argument('--spec-review', action='store_true', help='Fresh read-only pre-code EGM Goldfish specification review')
     parser.add_argument('--deep-review', action='store_true', help='Add deep review lens; requires complex route')
     parser.add_argument('prompt', help='Task text, or - to read from stdin')
     args = parser.parse_args()
+    if args.spec_review and (args.review or args.read_only):
+        fail('--spec-review is not allowed with argument --review or --read-only.')
     if args.workers is not None:
         fail('--workers is obsolete; remove it. Builders use native subagent scheduling and a per-checkout exclusive lock.')
     if args.deep_review and args.route != 'complex':
         fail('Deep review requires the complex route; no model substitution was made.')
-    reviewing = args.review or args.deep_review
+    reviewing = args.review or args.deep_review or args.spec_review
     if args.risk == 'high' and args.route != 'complex':
         fail('High-risk work requires the complex route.')
     if args.risk == 'high' and not reviewing and not args.read_only and not args.agy_approved:
@@ -92,7 +95,7 @@ def main():
     config = json.loads((root / 'routes.json').read_text(encoding='utf-8'))
     if config.get('schema_version') != 2:
         fail('Unsupported routing schema.')
-    operation = 'review' if reviewing else ('analysis' if args.read_only else 'implementation')
+    operation = 'spec_review' if args.spec_review else ('review' if reviewing else ('analysis' if args.read_only else 'implementation'))
     profile = ('high_risk' if args.deep_review or args.risk == 'high' else 'standard') if reviewing else args.route
     levels = config['review' if reviewing else 'implementation'][profile]
     if not isinstance(levels, list) or not levels or args.escalation_level >= len(levels):
@@ -149,12 +152,30 @@ def main():
         instructions += (
             'You are the independent fresh-context reviewer, not the builder. Do not edit files. '
             'Read ' + str(root / 'skills/hybrid-pipeline/SKILL.md') + '. '
-            'Inspect the exact scoped diff, relevant untracked files, connected callers, neutral '
-            'requirements and raw check results. Combine correctness, acceptance criteria, '
-            'regression/security screening and parsimony in one review. Report concrete findings '
-            'with locations, failure scenarios, severity and minimal remedies, plus coverage limits. '
-            'Do not infer approval to commit or push from a clean review. '
         )
+        if args.spec_review:
+            instructions += (
+                'Apply the pre-code EGM Goldfish Spec Protocol using only neutral requirements, the handoff '
+                'and linked specifications, and live repository access; never use a brainstorming transcript. '
+                'Return these four parts:\n'
+                '1. Comprehension Paraphrase: Cold-read and explain the specification back, including intended '
+                'behavior, file ownership and invariants. Flag ambiguity and every requirement needing guessing.\n'
+                '2. Architectural & Boundary Fit / Zoom-Out: Check live callers, module boundaries, '
+                'ARCHITECTURE.md and PRD.md where present; identify missing architectural evidence.\n'
+                '3. Adversarial Critic: Hunt edge cases, missing failure scenarios, security/trust boundaries '
+                'and unstated assumptions.\n'
+                '4. Implementation Readiness Verdict: Output READY or NOT_READY with concrete blockers, '
+                'minimal spec remedies, and the reviewed spec SHA-256. Compute SHA-256 from the exact bytes '
+                'of each reviewed specification and identify each path; never invent a hash.\n'
+            )
+        else:
+            instructions += (
+                'Inspect the exact scoped diff, relevant untracked files, connected callers, neutral '
+                'requirements and raw check results. Combine correctness, acceptance criteria, '
+                'regression/security screening and parsimony in one review. Report concrete findings '
+                'with locations, failure scenarios, severity and minimal remedies, plus coverage limits. '
+            )
+        instructions += 'Do not infer approval to commit or push from a clean review. '
         if args.deep_review:
             instructions += ('Include ' + str(root / 'skills/thermo-nuclear-code-quality-review/SKILL.md')
                              + ' in this same review, plus relevant security/data checks. ')
@@ -190,7 +211,7 @@ def main():
                           'escalation_level': args.escalation_level, 'escalation_reason': args.escalation_reason,
                           'model': model, 'reasoning_effort': effort,
                           'catalog_fetched_at': cache['fetched_at'], 'independent_review': reviewing,
-                          'deep_review': args.deep_review,
+                          'deep_review': args.deep_review, 'spec_review': args.spec_review,
                           'native_subagents': not reviewing, 'native_concurrency': 'native default', 'native_depth': 'native default',
                           'checkout': str(checkout), 'lock_directory': str(lock_directory),
                           'risk': args.risk, 'lock_scope': 'one lead or reviewer per canonical checkout', 'argv': command,

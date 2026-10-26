@@ -1,0 +1,33 @@
+# {{PROJECT_NAME}} architecture
+
+## System purpose
+
+[Describe the system boundary and the user or business need it serves.]
+
+## Components and responsibilities
+
+| Component | Responsibility | Owns data or state |
+| --- | --- | --- |
+| [Name] | [Responsibility] | [State, if any] |
+
+## Data flow
+
+[Describe important request, event, and data paths. Link to diagrams when useful.]
+
+## External dependencies
+
+| Dependency | Purpose | Failure behavior |
+| --- | --- | --- |
+| [Name] | [Purpose] | [Timeout, retry, fallback, or user-visible effect] |
+
+## Security and trust boundaries
+
+[Identify untrusted inputs, privileged operations, authentication and authorization boundaries, and where validation occurs. Do not record secret values.]
+
+## Operational constraints
+
+[Document deployment shape, observability, performance constraints, and recovery expectations that affect implementation.]
+
+## Open questions
+
+- [Question, owner, and decision needed]

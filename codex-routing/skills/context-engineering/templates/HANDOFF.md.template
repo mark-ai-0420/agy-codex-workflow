@@ -1,0 +1,39 @@
+# Agent handoff
+
+## Goal
+
+[Concrete task objective and constraints.]
+
+## Repository and Branch
+
+- Repository: [Canonical path or URL]
+- Branch: [Branch name]
+- Base commit: [Full commit SHA]
+
+## Owned Files
+
+- Current owner: [Agent or person]
+- Status: [Planning / In progress / Review pending / Complete]
+- Files: [Exact paths; one writer per file]
+
+## Acceptance Criteria
+
+- [ ] [Observable criterion]
+
+## Changed Files
+
+- [Path and concise change description]
+- Diff identity: [SHA-256 of scoped diff, if available]
+- Untracked file hashes: [Path and SHA-256; omit raw contents]
+
+## Verification Results
+
+- Spec review: [Passed / Pending / Not required — Spec SHA-256: <hash>]
+- [Exact command and pass/fail/block result]
+- Independent review: [Pending / outcome and reviewed diff identity]
+
+## Remaining Work
+
+- [Next action, owner, or explicit none]
+
+Do not put credentials, tokens, private keys, personal data, or raw sensitive logs in this handoff. Redact evidence before adding it; hashes do not replace redaction.

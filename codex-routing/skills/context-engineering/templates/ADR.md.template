@@ -1,0 +1,27 @@
+# ADR-NNNN: [Decision title]
+
+- Status: [Proposed / Accepted / Superseded / Rejected]
+- Date: [YYYY-MM-DD]
+- Decision owners: [Names or roles]
+
+## Context
+
+[Describe the problem, constraints, and evidence that led to this decision.]
+
+## Decision
+
+[State the decision clearly.]
+
+## Alternatives considered
+
+| Alternative | Benefits | Costs or risks |
+| --- | --- | --- |
+| [Option] | [Benefits] | [Costs or risks] |
+
+## Consequences
+
+- Positive: [Expected benefit]
+- Negative: [Trade-off or ongoing cost]
+- Follow-up: [Migration, measurement, or review action]
+
+Do not include credentials, private data, or unredacted production logs in an ADR.

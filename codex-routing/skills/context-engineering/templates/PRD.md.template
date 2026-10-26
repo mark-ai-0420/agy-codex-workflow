@@ -1,0 +1,35 @@
+# {{PROJECT_NAME}} product requirements
+
+## Summary
+
+[State the user problem and intended outcome.]
+
+## Users and context
+
+- Primary users: [Who has the problem?]
+- Current workflow: [How is it handled today?]
+- Constraints: [Relevant platform, policy, or business constraints.]
+
+## Goals
+
+- [Measurable user or business outcome]
+
+## Non-goals
+
+- [Explicitly excluded outcome or scope]
+
+## Requirements and acceptance criteria
+
+| ID | Requirement | Acceptance criteria | Priority |
+| --- | --- | --- | --- |
+| R1 | [Requirement] | [Observable result] | [Must/Should/Could] |
+
+## Risks and trust boundaries
+
+[Describe sensitive data, abuse cases, external dependencies, and mitigations. Never include credentials.]
+
+## Open questions
+
+| Question | Owner | Needed by |
+| --- | --- | --- |
+| [Question] | [Owner] | [Date or milestone] |

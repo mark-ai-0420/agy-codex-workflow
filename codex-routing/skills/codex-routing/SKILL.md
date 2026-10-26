@@ -11,8 +11,8 @@ Use `python3 <workflow-checkout>/codex-routing/agy-codex` on POSIX or `python <w
 | --- | --- | --- | --- |
 | Implementation: small or standard | gpt-6-luna / xhigh | gpt-6.1-sol / medium | gpt-6.1-sol / high |
 | Implementation: complex (including high risk) | gpt-6.1-sol / medium | gpt-6.1-sol / high | unavailable |
-| Independent review: standard | gpt-6.1-sol / low | gpt-6.1-sol / medium | gpt-6.1-sol / high |
-| Independent review: high_risk or deep | gpt-6.1-sol / medium | gpt-6.1-sol / high | unavailable |
+| Independent review / spec_review: standard | gpt-6.1-sol / low | gpt-6.1-sol / medium | gpt-6.1-sol / high |
+| Independent review / spec_review: high_risk or deep | gpt-6.1-sol / medium | gpt-6.1-sol / high | unavailable |
 
 `small` remains bounded, no architecture/security/migrations/broad refactor. `standard` covers ordinary scoped features and debugging. Known architectural, security, migration, concurrency and sensitive-contract work starts `complex`; high-risk work also needs recorded AGY scope approval. Choose actual risk, not file count or prompt keywords.
 
@@ -24,12 +24,18 @@ Validate first, then repeat without `--dry-run`:
 
 ```sh
 agy-codex --route standard --cd /absolute/repository --dry-run 'Task, scope, acceptance criteria and checks'
+agy-codex --route complex --spec-review --cd /absolute/repository --dry-run 'Cold-review .agent-handoff.md spec and target callers'
+agy-codex --route complex --risk high --deep-review --spec-review --cd /absolute/repository --dry-run 'High-risk pre-code spec review'
 agy-codex --route standard --review --cd /absolute/repository --dry-run 'Neutral requirements, exact diff scope, connected callers and raw checks'
 agy-codex --route complex --risk high --agy-approved --cd /absolute/repository --dry-run 'Approved high-risk scope and checks'
 agy-codex --route complex --risk high --deep-review --cd /absolute/repository --dry-run 'High-risk review scope and raw evidence'
 ```
 
 Use the installed absolute wrapper path above if `agy-codex` is not on PATH. A single `-` prompt reads stdin. Task text and escalation reason remain literal arguments; do not interpolate them into shell commands. `--allow-non-git` explicitly permits configuration work outside Git without changing the sandbox. `--read-only` alone is analysis using the implementation profile, not independent review. Standard review starts Sol low even when `--route complex` built the implementation; `--deep-review` requires complex and selects the high-risk review profile at Sol medium. High-risk review requires `--deep-review`.
+
+During Elephant brainstorm/draft, AGY probes assumptions and writes a self-contained handoff/linked specification without substantive application code. Before implementation, `--spec-review` is mandatory for complex/high-risk/cross-module specifications, optional for bounded standard work and skipped for trivial edits. It is mutually exclusive with `--review` and `--read-only`; it may combine with `--deep-review` (required for high risk, still complex-only). Operation `spec_review` uses the `review.standard` escalation chain, or `review.high_risk` for deep/high risk, independent of implementation route. It enforces `--ephemeral`, read-only sandbox, `agents.enabled=false` and `features.multi_agent_v2=false`.
+
+Pass only neutral requirements, handoff/linked specs and repository access, never brainstorming history. The injected four-part EGM Goldfish Spec Protocol requires Comprehension Paraphrase, Architectural & Boundary Fit / Zoom-Out, Adversarial Critic, and a READY/NOT_READY Implementation Readiness Verdict with blockers, minimal remedies and exact-byte SHA-256 per reviewed spec. Record the passed spec identity under Verification Results; keep verdict records outside the hashed spec bytes and retain linked spec hashes. At most two autonomous spec-refinement cycles are allowed before surfacing unresolved trade-offs to the user. Material spec changes invalidate the prior spec verdict. Escalate spec review only for a material unresolved contract/boundary question using the review chain; actionable findings return to AGY for refinement. See `../hybrid-pipeline/SKILL.md` for the gate and confirmed-quota recovery. Post-code independent review and all release gates still apply. Conceptual EGM provenance: `../../source-audit.md`.
 
 The wrapper checks an unmodified signed-in CODEX_HOME catalog: exact visible model ID, effort and freshness (24 hours). Refresh through Codex app-server `model/list` when needed; do not edit the cache. Catalog visibility is not entitlement proof; a completed live invocation verifies access for that request. Unsupported/stale settings fail closed with no substitution. A capacity, auth, network or catalog refusal does not authorize model escalation or quota takeover.
 

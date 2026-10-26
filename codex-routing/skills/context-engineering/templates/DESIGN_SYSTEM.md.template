@@ -1,0 +1,31 @@
+# {{PROJECT_NAME}} design system
+
+## Product principles
+
+- [Principle that guides interface decisions]
+
+## Brand and visual direction
+
+[Describe the intended tone and visual references. Link to approved assets rather than embedding private source files.]
+
+## Tokens
+
+| Token | Value | Use |
+| --- | --- | --- |
+| Color / [name] | [CSS value] | [Semantic role] |
+| Type / [name] | [Font and scale] | [Semantic role] |
+| Space / [name] | [Scale value] | [Layout role] |
+
+## Components and states
+
+| Component | Variants | Interaction and error states |
+| --- | --- | --- |
+| [Name] | [Variants] | [States] |
+
+## Accessibility
+
+[Document keyboard, focus, contrast, motion, and assistive-technology requirements.]
+
+## Responsive behavior
+
+[Document meaningful layout changes at supported viewport sizes.]

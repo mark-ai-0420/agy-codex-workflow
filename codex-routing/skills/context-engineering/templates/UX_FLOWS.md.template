@@ -1,0 +1,31 @@
+# {{PROJECT_NAME}} UX flows
+
+## Flow inventory
+
+| Flow | User goal | Entry point | Success state |
+| --- | --- | --- | --- |
+| [Name] | [Goal] | [Entry point] | [Observable outcome] |
+
+## Flow: [Name]
+
+### Preconditions
+
+- [Required account, data, or permissions]
+
+### Steps and system response
+
+1. User: [Action]
+2. System: [Response]
+3. User: [Next action]
+
+### Alternate and failure paths
+
+- [Validation, empty, offline, denied, or recovery state]
+
+### Accessibility and device notes
+
+[Keyboard, assistive technology, touch, and responsive considerations.]
+
+### Open questions
+
+- [Question and owner]

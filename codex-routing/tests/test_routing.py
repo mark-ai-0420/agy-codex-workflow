@@ -129,9 +129,62 @@ class RoutingTests(unittest.TestCase):
             self.assertNotIn('resume',d['argv']);self.assertNotIn('fork',d['argv'])
             if '--deep-review' in flags:self.assertIn('thermo-nuclear-code-quality-review',d['argv'][-1])
 
+    def test_spec_review_routes_escalation_isolation_and_protocol(self):
+        cases = [
+            ('small', [], 'standard', ['low', 'medium', 'high']),
+            ('standard', [], 'standard', ['low', 'medium', 'high']),
+            ('complex', [], 'standard', ['low', 'medium', 'high']),
+            ('complex', ['--deep-review'], 'high_risk', ['medium', 'high']),
+            ('complex', ['--risk', 'high', '--deep-review'], 'high_risk', ['medium', 'high']),
+        ]
+        for route, flags, profile, efforts in cases:
+            for level, effort in enumerate(efforts):
+                with self.subTest(route=route, flags=flags, level=level):
+                    args = ['--route', route, '--spec-review', *flags, '--escalation-level', str(level)]
+                    if level:
+                        args += ['--escalation-reason', 'Unresolved spec boundary; recorded in handoff']
+                    data = self.result(*args)
+                    self.assertEqual((data['operation'], data['profile'], data['model'], data['reasoning_effort']),
+                                     ('spec_review', profile, 'gpt-6.1-sol', effort))
+                    self.assertTrue(data['spec_review'])
+                    self.assertTrue(data['independent_review'])
+                    self.assertFalse(data['native_subagents'])
+                    argv = data['argv']
+                    for flag in ['--ephemeral', 'agents.enabled=false', 'features.multi_agent_v2=false']:
+                        self.assertIn(flag, argv)
+                    self.assertEqual(argv[argv.index('--sandbox') + 1], 'read-only')
+                    self.assertNotIn('resume', argv)
+                    self.assertNotIn('fork', argv)
+                    prompt = argv[-1]
+                    for part in ['1. Comprehension Paraphrase', '2. Architectural & Boundary Fit / Zoom-Out',
+                                 '3. Adversarial Critic', '4. Implementation Readiness Verdict',
+                                 'READY or NOT_READY', 'SHA-256', 'exact bytes', 'ARCHITECTURE.md', 'PRD.md',
+                                 'file ownership', 'trust boundaries', 'Do not edit files', 'Do not spawn children']:
+                        self.assertIn(part, prompt)
+                    self.assertNotIn('Inspect the exact scoped diff', prompt)
+                    self.assertEqual('thermo-nuclear-code-quality-review' in prompt, '--deep-review' in flags)
+        self.assertFalse(self.result('--route', 'standard')['spec_review'])
+        self.assertNotIn('EGM Goldfish Spec Protocol', self.result('--route', 'standard', '--review')['argv'][-1])
+
+    def test_spec_review_rejects_conflicting_modes_and_invalid_risk_or_levels(self):
+        for mode in ['--review', '--read-only']:
+            self.assertIn('not allowed with argument', self.refused('--route', 'standard', '--spec-review', mode))
+        self.assertIn('requires --deep-review', self.refused('--route', 'complex', '--risk', 'high', '--spec-review'))
+        self.refused('--route', 'standard', '--spec-review', '--deep-review')
+        self.refused('--route', 'standard', '--risk', 'high', '--spec-review', '--deep-review')
+        self.assertIn('Unsupported escalation level', self.refused(
+            '--route', 'complex', '--spec-review', '--deep-review', '--escalation-level', '2',
+            '--escalation-reason', 'Unresolved boundary'))
+
+    def test_spec_review_live_dispatch_sets_reviewing(self):
+        result = self.run_wrapper('--route', 'complex', '--spec-review', dry=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(json.loads(result.stdout)['reviewing'])
+        self.assertIn('Routing spec_review/standard level 0', result.stderr)
+
     @unittest.skipUnless(os.name == 'nt', 'Windows sandbox selection')
     def test_windows_launch_pins_unelevated_without_mxc(self):
-        for flags in [[], ['--review'], ['--read-only']]:
+        for flags in [[], ['--review'], ['--read-only'], ['--spec-review']]:
             d = self.result('--route', 'standard', *flags)
             self.assertIn('windows.sandbox="unelevated"', d['argv'])
             self.assertIn('features.prefer_mxc=false', d['argv'])
