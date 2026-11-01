@@ -341,7 +341,8 @@ class ScaffoldContextTests(unittest.TestCase):
         self.assertIn("Trust boundaries", agents)
         self.assertIn("SHA-256", agents)
         self.assertIn("SHA-256", handoff)
-        self.assertIn("- Spec review: [Passed / Pending / Not required — Spec SHA-256: <hash>]", handoff)
+        self.assertIn("- Spec review: Pending (Spec SHA-256: <canonical hash>)", handoff)
+        self.assertIn("- Linked spec: <relative/path> (SHA-256: <raw-byte hash>)", handoff)
         self.assertIn("hashes do not replace redaction", handoff)
 
 

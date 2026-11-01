@@ -28,7 +28,11 @@
 
 ## Verification Results
 
-- Spec review: [Passed / Pending / Not required — Spec SHA-256: <hash>]
+- Spec review: Pending (Spec SHA-256: <canonical hash>)
+- Linked spec: <relative/path> (SHA-256: <raw-byte hash>)
+
+Replace the verdict only after READY with `- Spec review: Passed (Spec SHA-256: <64 lowercase hex>)`, using `agy-codex --route complex --spec-hash --cd <repository> 'Ignored placeholder'`. Never record the whole-handoff raw-file hash as the verdict hash. The canonical hash covers only the Goal and Acceptance Criteria sections; progress and verdict updates do not change it. Use exactly one Verification Results section; only its last `- Spec review:` line counts. Remove the optional Linked spec placeholder if unused, or replace it with a relative path inside the checkout and its raw-byte lowercase SHA-256; every recorded linked line must verify. These placeholders intentionally cannot pass the gate.
+
 - [Exact command and pass/fail/block result]
 - Independent review: [Pending / outcome and reviewed diff identity]
 

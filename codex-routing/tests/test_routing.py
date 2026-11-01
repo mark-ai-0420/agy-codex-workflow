@@ -1,5 +1,6 @@
 """Isolated wrapper contract tests; no model requests or production locks."""
 import datetime
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -43,7 +44,17 @@ class RoutingTests(unittest.TestCase):
                                  for name, efforts in [('gpt-6-luna', ['xhigh']),
                                                        ('gpt-6.1-sol', ['low', 'medium', 'high'])]]}
         self.write_cache()
+        self.spec = '## Goal\nBuild the thing.\n\n## Acceptance Criteria\n- It works.\n'
+        self.digest = hashlib.sha256(self.spec.encode()).hexdigest()
+        self.handoff = self.base / '.agent-handoff.md'
+        self.write_handoff()
         self.env = dict(os.environ, CODEX_HOME=str(self.home), LOCALAPPDATA=str(self.base / "localappdata"), PATH=str(self.bin)+os.pathsep+os.environ['PATH'], PYTHONUTF8='1')
+
+    def write_handoff(self, verification=None, spec=None):
+        if verification is None:
+            verification = '- Spec review: Passed (Spec SHA-256: ' + self.digest + ')'
+        self.handoff.write_text((self.spec if spec is None else spec) + '\n## Verification Results\n'
+                                + verification + '\n', encoding='utf-8')
 
     def tearDown(self):
         self.temp.cleanup()
@@ -181,6 +192,195 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(json.loads(result.stdout)['reviewing'])
         self.assertIn('Routing spec_review/standard level 0', result.stderr)
+
+    def test_spec_gate_refuses_missing_or_invalid_verdicts_dry_and_live(self):
+        for dry in (True, False):
+            for verdict, condition in [('', 'no Spec review:'),
+                    ('- Spec review: NOT_READY', 'not Passed'),
+                    ('- Spec review: Passed (Spec SHA-256: <hash>)', 'malformed'),
+                    ('- Spec review: Passed (Spec SHA-256: ' + '0' * 64 + ')', 'hash mismatch'),
+                    ('- Spec review: Passed (Spec SHA-256: ' + self.digest.upper() + ')', 'malformed')]:
+                with self.subTest(dry=dry, verdict=verdict):
+                    self.write_handoff(verdict)
+                    error = self.refused('--route', 'complex', dry=dry)
+                    self.assertIn(condition, error)
+                    self.assertIn('--spec-review', error)
+                    if 'hash mismatch' in error:
+                        self.assertIn(self.digest, error)
+                        self.assertIn('0' * 64, error)
+            self.handoff.unlink()
+            self.assertIn('handoff', self.refused('--route', 'complex', dry=dry))
+            self.write_handoff()
+
+    def test_canonical_hash_tracks_only_spec_and_last_verdict_in_verification(self):
+        passed = '- Spec review: Passed (Spec SHA-256: ' + self.digest + ')'
+        self.write_handoff('- Spec review: NOT_READY\n' + passed)
+        for dry in (True, False):
+            self.assertEqual(self.run_wrapper('--route', 'complex', dry=dry).returncode, 0)
+        for section in ('Changed Files', 'Owned Files', 'Remaining Work'):
+            with self.handoff.open('a') as stream:
+                stream.write('\n## ' + section + '\nProgress changed.\n')
+            self.assertEqual(self.result('--route', 'complex')['spec_gate'],
+                             dict(required=True, status='passed', spec_sha256=self.digest, skip_reason=None))
+        with self.handoff.open('a') as stream:
+            stream.write('- Spec review: NOT_READY\n')
+        self.result('--route', 'complex')  # verdict outside Verification Results is ignored
+        self.write_handoff(passed + '\n- Spec review: NOT_READY')
+        self.assertIn('not Passed', self.refused('--route', 'complex'))
+        self.write_handoff('- Spec review: NOT_READY', spec=self.spec + '\n## Other\n' + passed + '\n')
+        self.assertIn('not Passed', self.refused('--route', 'complex'))
+        for old in ('Build the thing.', '- It works.'):
+            self.write_handoff(spec=self.spec.replace(old, old + ' Changed.'))
+            self.assertIn('hash mismatch', self.refused('--route', 'complex'))
+        self.write_handoff(passed + '\nInformational check changed.')
+        self.result('--route', 'complex')
+
+    def test_missing_duplicate_sections_and_malformed_linked_records(self):
+        valid = self.handoff.read_text()
+        for title in ('Goal', 'Acceptance Criteria', 'Verification Results'):
+            for text in (valid.replace('## ' + title, '## Other'), valid + '\n## ' + title + '\nDuplicate\n'):
+                self.handoff.write_text(text)
+                self.assertIn('exactly one ' + title, self.refused('--route', 'complex'))
+                if title != 'Verification Results':
+                    self.refused('--route', 'standard', '--spec-hash')
+        for record in ('- Linked spec: a (SHA-256: abc)',
+                       '- Linked spec: a (SHA-256: ' + 'A' * 64 + ')',
+                       '- Linked spec: a SHA-256: ' + '0' * 64):
+            self.write_handoff('- Spec review: Passed (Spec SHA-256: ' + self.digest + ')\n' + record)
+            self.assertIn('malformed Linked spec:', self.refused('--route', 'complex'))
+
+    def test_linked_specs_verify_every_record_and_reject_unsafe_paths(self):
+        linked = self.base / 'spec café.md'
+        linked.write_bytes(b'linked bytes\r\n')
+        digest = hashlib.sha256(linked.read_bytes()).hexdigest()
+        passed = '- Spec review: Passed (Spec SHA-256: ' + self.digest + ')'
+        record = '- Linked spec: spec café.md (SHA-256: ' + digest + ')'
+        self.write_handoff(passed + '\n' + record)
+        self.result('--route', 'complex')
+        outside = self.base.parent / (self.base.name + '-outside.md')
+        outside.write_bytes(linked.read_bytes())
+        try:
+            paths = ['missing.md', str(linked), '../' + outside.name, '.', 'C:\\outside.md']
+            try:
+                (self.base / 'escape.md').symlink_to(outside)
+            except OSError:
+                pass  # Native Windows may require symlink privilege.
+            else:
+                paths.append('escape.md')
+            for name in paths:
+                with self.subTest(path=name):
+                    self.write_handoff(passed + '\n' + record + '\n- Linked spec: ' + name + ' (SHA-256: ' + digest + ')')
+                    error = self.refused('--route', 'complex')
+                    self.assertIn(name, error)
+                    self.assertIn('--spec-review', error)
+            linked.write_bytes(b'changed')
+            self.write_handoff(passed + '\n' + record)
+            error = self.refused('--route', 'complex')
+            self.assertIn('hash mismatch', error)
+            self.assertIn('spec café.md', error)
+        finally:
+            outside.unlink()
+
+    def test_checkout_root_decides_gate_even_with_allow_non_git_from_subdirectory(self):
+        repo = self.base / 'repo'
+        nested = repo / 'nested'
+        nested.mkdir(parents=True)
+        subprocess.run(['git', 'init', str(repo)], check=True, capture_output=True)
+        shutil.copy2(self.handoff, repo / '.agent-handoff.md')
+        (nested / '.agent-handoff.md').write_text('invalid')
+        for allow in (False, True):
+            command = [sys.executable, str(self.package / 'agy-codex'), '--cd', str(nested),
+                       '--route', 'complex', '--dry-run']
+            if allow:
+                command.append('--allow-non-git')
+            command.append('task')
+            result = subprocess.run(command, capture_output=True, text=True, env=self.env)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(Path(json.loads(result.stdout)['checkout']), repo.resolve())
+            (repo / '.agent-handoff.md').write_text('invalid')
+            shutil.copy2(self.handoff, nested / '.agent-handoff.md')
+            result = subprocess.run(command, capture_output=True, text=True, env=self.env)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            shutil.copy2(self.handoff, repo / '.agent-handoff.md')
+            (nested / '.agent-handoff.md').write_text('invalid')
+        self.assertEqual(Path(self.result('--route', 'complex')['checkout']), self.base.resolve())
+
+    def test_ungated_shapes_and_spec_review_supplies_canonical_hash(self):
+        self.handoff.unlink()
+        shape = dict(required=False, status='not_required', spec_sha256=None, skip_reason=None)
+        for flags in (['--route', 'small'], ['--route', 'standard'],
+                      ['--route', 'complex', '--read-only'], ['--route', 'complex', '--review'],
+                      ['--route', 'complex', '--risk', 'high', '--deep-review']):
+            self.assertEqual(self.result(*flags)['spec_gate'], shape)
+        self.assertIn('handoff', self.refused('--route', 'complex', '--spec-review'))
+        self.write_handoff('')  # no passed verdict needed for spec review
+        result = self.run_wrapper('--route', 'complex', '--spec-review')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data['spec_gate'], dict(shape, spec_sha256=self.digest))
+        self.assertIn(self.digest, result.stderr)
+        self.assertIn(self.digest, data['argv'][-1])
+        self.assertIn('never a raw-file hash', data['argv'][-1])
+
+    def test_skip_spec_review_is_explicit_gated_only_and_keeps_other_requirements(self):
+        self.handoff.unlink()
+        reason = 'review route unavailable'
+        for dry in (True, False):
+            result = self.run_wrapper('--route', 'complex', '--skip-spec-review', reason, dry=dry)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(reason, result.stderr)
+            if dry:
+                self.assertEqual(json.loads(result.stdout)['spec_gate'],
+                                 dict(required=True, status='skipped', spec_sha256=None, skip_reason=reason))
+        for reason in ('', '   '):
+            self.refused('--route', 'complex', '--skip-spec-review', reason)
+        for flags in (['--route', 'small'], ['--route', 'standard'],
+                      ['--route', 'complex', '--read-only'], ['--route', 'complex', '--review'],
+                      ['--route', 'complex', '--deep-review'], ['--route', 'complex', '--spec-review']):
+            self.assertIn('gated implementation', self.refused(*flags, '--skip-spec-review', 'reason'))
+        self.assertIn('approval', self.refused('--route', 'complex', '--risk', 'high', '--skip-spec-review', 'reason'))
+        self.result('--route', 'complex', '--risk', 'high', '--agy-approved', '--skip-spec-review', 'reason')
+        self.cache['models'] = []
+        self.write_cache()
+        self.assertIn('unavailable', self.refused('--route', 'complex', '--skip-spec-review', 'reason'))
+
+    def test_spec_hash_fixed_unicode_whitespace_fixture_and_precedence(self):
+        fixture = ('Preamble\n## Acceptance Criteria\n- Café passes.  \n \n'
+                   '## Ignored\nnot hashed\n## Goal  \nBuild café.\n  interior space  \nNext line  \n\n')
+        # Independent expected digest of the literal canonical blocks, not wrapper output.
+        expected = 'e8e631ae4c6c3273422c2a83383463ff1ad77b86e938f267622c123832a8d478'
+        (self.home / 'models_cache.json').unlink()
+        (self.package / 'routes.json').unlink()
+        # Tripwires prove neither executable discovery, stdin nor lock admission runs.
+        code = (self.package / 'agy-codex').read_text()
+        code = code.replace('def find_codex():', 'def find_codex():\n    raise RuntimeError("must not locate Codex")')
+        code = code.replace('    args = parser.parse_args()',
+                            '    args = parser.parse_args()\n    sys.stdin = None')
+        (self.package / 'agy-codex').write_text(code)
+        with (self.package / 'governance.py').open('a') as stream:
+            stream.write('\ndef run(*args):\n raise RuntimeError("must not launch")\n'
+                         'def capacity(*args):\n raise RuntimeError("must not lock")\n')
+        for newline in ('\n', '\r\n', '\r'):
+            self.handoff.write_bytes(fixture.replace('\n', newline).encode('utf-8'))
+            for extra in ([], ['--risk', 'high', '--review', '--deep-review', '--spec-review',
+                              '--read-only', '--skip-spec-review', '', '--escalation-level', '2',
+                              '--escalation-reason', '', '--agy-approved']):
+                result = self.run_wrapper('--route', 'small', '--spec-hash', *extra, prompt='-', dry=False)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, expected + '\n')
+                self.assertEqual(result.stderr, '')
+        self.assertIn('obsolete', self.refused('--route', 'small', '--spec-hash', '--workers', '2'))
+
+    def test_unreadable_oversize_and_invalid_utf8_handoffs_fail_closed(self):
+        for content in (b'\xff', b'x' * (1024 * 1024 + 1)):
+            self.handoff.write_bytes(content)
+            for flags in ([], ['--spec-hash'], ['--spec-review']):
+                self.assertIn('handoff', self.refused('--route', 'complex', *flags))
+        self.handoff.unlink()
+        self.refused('--route', 'standard', '--spec-hash')
+        self.handoff.mkdir()  # reliably unreadable as a file even under privileged test users
+        for flags in ([], ['--spec-hash'], ['--spec-review']):
+            self.assertIn('handoff', self.refused('--route', 'complex', *flags))
 
     @unittest.skipUnless(os.name == 'nt', 'Windows sandbox selection')
     def test_windows_launch_pins_unelevated_without_mxc(self):

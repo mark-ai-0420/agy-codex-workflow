@@ -2,10 +2,12 @@
 """Explicit Antigravity → Codex routing; no fallback or shell interpolation."""
 import argparse
 import datetime
+import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import platform
+import re
 import shlex
 import shutil
 import sys
@@ -19,6 +21,73 @@ if os.name == 'nt':
 
 def fail(message):
     raise ValueError(message)
+
+
+def spec_sections(checkout):
+    """Read bounded UTF-8 and split level-two sections, including fenced headings."""
+    handoff = checkout / '.agent-handoff.md'
+    try:
+        with handoff.open('rb') as stream:
+            if os.fstat(stream.fileno()).st_size > 1024 * 1024:
+                fail('handoff exceeds 1 MiB')
+            raw = stream.read(1024 * 1024)
+            if os.fstat(stream.fileno()).st_size > 1024 * 1024:
+                fail('handoff exceeds 1 MiB')
+        text = raw.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
+    except (OSError, ValueError) as exc:
+        fail('Spec gate: cannot read handoff ' + str(handoff) + ': ' + str(exc)
+             + '; run --spec-review.')
+    sections = []
+    for line in text.split('\n'):
+        line += '\n'
+        heading = re.fullmatch(r'## (.+?)\s*', line.rstrip('\n'))
+        if heading:
+            sections.append((heading[1].strip(), [line]))
+        elif sections:
+            sections[-1][1].append(line)
+    return [(title, ''.join(lines)) for title, lines in sections]
+
+
+def canonical_spec_hash(sections):
+    for title in ('Goal', 'Acceptance Criteria'):
+        if sum(name == title for name, _ in sections) != 1:
+            fail('Spec gate: handoff requires exactly one ' + title + ' section; run --spec-review.')
+    blocks = [block.rstrip() for title, block in sections if title in ('Goal', 'Acceptance Criteria')]
+    return hashlib.sha256(('\n\n'.join(blocks) + '\n').encode('utf-8')).hexdigest()
+
+
+def check_spec_gate(checkout, sections, digest):
+    verification = [block for title, block in sections if title == 'Verification Results']
+    if len(verification) != 1:
+        fail('Spec gate: handoff requires exactly one Verification Results section; run --spec-review.')
+    lines = verification[0].split('\n')
+    verdicts = [line for line in lines if line.startswith('- Spec review:')]
+    if not verdicts:
+        fail('Spec gate: no Spec review: verdict; run --spec-review.')
+    verdict = re.fullmatch(r'- Spec review: Passed \(Spec SHA-256: ([0-9a-f]{64})\)', verdicts[-1])
+    if not verdict:
+        fail('Spec gate: last verdict is not Passed or is malformed; run --spec-review.')
+    if verdict[1] != digest:
+        fail('Spec gate: hash mismatch: expected ' + digest + ', recorded ' + verdict[1] + '; run --spec-review.')
+    for line in lines:
+        if not line.startswith('- Linked spec:'):
+            continue
+        linked = re.fullmatch(r'- Linked spec: (.+) \(SHA-256: ([0-9a-f]{64})\)', line)
+        if not linked:
+            fail('Spec gate: malformed Linked spec: record; run --spec-review.')
+        name, recorded = linked.groups()
+        path = Path(name)
+        try:
+            if path.is_absolute() or PureWindowsPath(name).anchor:
+                raise ValueError('absolute path')
+            path = (checkout / path).resolve(strict=True)
+            if not path.is_relative_to(checkout) or not path.is_file():
+                raise ValueError('must be a regular file inside checkout')
+            actual = hashlib.sha256(path.read_bytes()).hexdigest()
+            if actual != recorded:
+                raise ValueError('hash mismatch: expected ' + actual + ', recorded ' + recorded)
+        except (OSError, ValueError, RuntimeError) as exc:
+            fail('Spec gate: linked-spec ' + name + ': ' + str(exc) + '; run --spec-review.')
 
 
 def find_codex():
@@ -71,13 +140,22 @@ def main():
     parser.add_argument('--read-only', action='store_true', help='Research/read-only analysis; does not claim independent review')
     parser.add_argument('--review', action='store_true', help='Fresh read-only combined independent review')
     parser.add_argument('--spec-review', action='store_true', help='Fresh read-only pre-code EGM Goldfish specification review')
+    parser.add_argument('--spec-hash', action='store_true', help='Print canonical handoff spec hash without routing or locking')
+    parser.add_argument('--skip-spec-review', metavar='REASON', help='Assert a reason to bypass an applicable spec gate; caller records it in the handoff')
     parser.add_argument('--deep-review', action='store_true', help='Add deep review lens; requires complex route')
     parser.add_argument('prompt', help='Task text, or - to read from stdin')
     args = parser.parse_args()
-    if args.spec_review and (args.review or args.read_only):
-        fail('--spec-review is not allowed with argument --review or --read-only.')
     if args.workers is not None:
         fail('--workers is obsolete; remove it. Builders use native subagent scheduling and a per-checkout exclusive lock.')
+    if args.spec_hash:
+        target = args.cd.expanduser().resolve(strict=True)
+        if not target.is_dir():
+            fail('Target must be a directory.')
+        checkout, _ = governance.checkout_lock(target, args.allow_non_git)
+        print(canonical_spec_hash(spec_sections(checkout)))
+        return
+    if args.spec_review and (args.review or args.read_only):
+        fail('--spec-review is not allowed with argument --review or --read-only.')
     if args.deep_review and args.route != 'complex':
         fail('Deep review requires the complex route; no model substitution was made.')
     reviewing = args.review or args.deep_review or args.spec_review
@@ -108,6 +186,22 @@ def main():
     if not target.is_dir():
         fail('Target must be a directory.')
     checkout, lock_directory = governance.checkout_lock(target, args.allow_non_git)
+    gated = operation == 'implementation' and (args.route == 'complex' or args.risk == 'high')
+    spec_gate = {'required': gated, 'status': 'not_required', 'spec_sha256': None, 'skip_reason': None}
+    if args.skip_spec_review is not None:
+        if not gated or not args.skip_spec_review.strip():
+            fail('--skip-spec-review requires a gated implementation launch and a nonempty reason.')
+        spec_gate.update(status='skipped', skip_reason=args.skip_spec_review)
+        print('Warning: spec gate skipped: ' + args.skip_spec_review + '; caller must record reason in handoff.', file=sys.stderr)
+    elif gated or args.spec_review:
+        sections = spec_sections(checkout)
+        digest = canonical_spec_hash(sections)
+        spec_gate['spec_sha256'] = digest
+        if gated:
+            check_spec_gate(checkout, sections, digest)
+            spec_gate['status'] = 'passed'
+        else:
+            print('Spec review canonical gate SHA-256: ' + digest, file=sys.stderr)
     codex = find_codex()
     codex_home = Path(os.environ.get('CODEX_HOME', str(Path.home() / '.codex')))
     cache = json.loads((codex_home / 'models_cache.json').read_text(encoding='utf-8'))
@@ -165,8 +259,11 @@ def main():
                 '3. Adversarial Critic: Hunt edge cases, missing failure scenarios, security/trust boundaries '
                 'and unstated assumptions.\n'
                 '4. Implementation Readiness Verdict: Output READY or NOT_READY with concrete blockers, '
-                'minimal spec remedies, and the reviewed spec SHA-256. Compute SHA-256 from the exact bytes '
-                'of each reviewed specification and identify each path; never invent a hash.\n'
+                'minimal spec remedies, and echo the supplied canonical handoff gate SHA-256: '
+                + spec_gate['spec_sha256'] + ' (.agent-handoff.md). This is the exact specification version under review. '
+                'For READY, use this canonical hash in the Spec review: Passed verdict line, never a raw-file hash. '
+                'Compute linked-spec SHA-256 from their exact bytes and identify each path. Any additional '
+                'raw-file hashes are informational only, not for recording in the handoff verdict line.\n'
             )
         else:
             instructions += (
@@ -211,7 +308,7 @@ def main():
                           'escalation_level': args.escalation_level, 'escalation_reason': args.escalation_reason,
                           'model': model, 'reasoning_effort': effort,
                           'catalog_fetched_at': cache['fetched_at'], 'independent_review': reviewing,
-                          'deep_review': args.deep_review, 'spec_review': args.spec_review,
+                          'deep_review': args.deep_review, 'spec_review': args.spec_review, 'spec_gate': spec_gate,
                           'native_subagents': not reviewing, 'native_concurrency': 'native default', 'native_depth': 'native default',
                           'checkout': str(checkout), 'lock_directory': str(lock_directory),
                           'risk': args.risk, 'lock_scope': 'one lead or reviewer per canonical checkout', 'argv': command,
