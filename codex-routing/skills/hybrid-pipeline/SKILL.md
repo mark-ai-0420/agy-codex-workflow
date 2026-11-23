@@ -72,7 +72,7 @@ Use --risk high --agy-approved for recorded high-risk scope approval and --route
 
 ## Evidence-based model escalation
 
-Use the schema-v2 implementation/review matrix and CLI examples in `../codex-routing/SKILL.md`. Small builds start GPT-6 Luna xhigh and standard builds start GPT-6.2 Sol medium. Complex and high-risk builds start GPT-6.2 Astra medium. Standard fresh review starts GPT-6.2 Sol low even for complex implementation. High-risk and deep review start GPT-6.2 Astra medium. Select higher levels explicitly from the matrix.
+Use the schema-v2 implementation/review matrix and CLI examples in `../codex-routing/SKILL.md`. Small builds start GPT-6.2 Sol low and standard builds start GPT-6.2 Sol medium. Complex and high-risk builds start GPT-6.2 Astra low. Standard fresh review starts GPT-6.2 Sol low even for complex implementation. High-risk and deep review start GPT-6.2 Astra low. Select higher levels explicitly from the matrix.
 
 AGY selects and records supported step-ups within approved scope without asking for each model increase. Implementation steps up for a demonstrated scope/assumption mismatch, consequential unresolved technical ambiguity or the same blocker surviving two repairs. Reviewer steps up for a material unresolved failure scenario, contract or coverage question; a confirmed actionable finding returns to the builder. Reclassify newly discovered high risk and preserve scope approval and the combined thermo/security review. Freeze affected work immediately for security findings or architectural conflicts. Missing requirements, credentials, dependencies and unavailable checks remain their actual blockers.
 

@@ -9,11 +9,11 @@
   "codex-routing/governance.py": "ff3481609b3c94e1e279126b777d86cc631ed0ba93b0cdfadb9f56069801f6a1",
   "codex-routing/governance_windows.py": "e669a9a9dcee2120a70d23e1f77e77ba2d84f75653f58b737f0b6806d74e1011",
   "codex-routing/plugin.json": "17f400b7b29dbaa76400ab62e6f84889998a719a586fbacbc2c9c161e71f0bd1",
-  "codex-routing/routes.json": "646d18c5ebdd9cc90dfac797fd926abb6626763f8699c5619aed7d6ee1d4653f",
+  "codex-routing/routes.json": "51340c9baa2c0b3edcbc72401724b61345f05d069951fb85de590ff70d74deed",
   "codex-routing/skills/caveman/LICENSE": "5eb826cd03151bcc7cce3f80d40e87733237fedfc6c36d6908aca5fd650a0bdb",
   "codex-routing/skills/caveman/README.md": "e8b22f37ccb204bd00cdf98c723c0df37aeda1f5863e9ad1d634f5c839d99e5d",
   "codex-routing/skills/caveman/SKILL.md": "415d43518f2b1a9498c15a445d4657117b129ee5e81b19454ce348439cc6672b",
-  "codex-routing/skills/codex-routing/SKILL.md": "c8a99f630318f57986a3e63faff32137a07430547c0e52170a440b1eda1393b9",
+  "codex-routing/skills/codex-routing/SKILL.md": "a9b2c4e70649883c0457e5154f93be2777bf84633b554d258c1ecc460965612f",
   "codex-routing/skills/context-engineering/SKILL.md": "40958c8dcd39c8f5b40af568e415e07c4fff64d128c474d13b810ccc7097e2f1",
   "codex-routing/skills/context-engineering/scripts/scaffold_context.py": "1b259ed3fc29855858e18302b98a846fd583d7fd231a8c8caa595a751bb091a1",
   "codex-routing/skills/context-engineering/templates/ADR.md.template": "24fec10bc8f629c49f0520785d8a7db16bc3188f79abb7a678b7cb366f329584",
@@ -23,7 +23,7 @@
   "codex-routing/skills/context-engineering/templates/HANDOFF.md.template": "51ae8ca1488170da3f399ad64b172559199baf0800692beb1ce4e072aa94d175",
   "codex-routing/skills/context-engineering/templates/PRD.md.template": "efe1b7aa291facc8a824148dffaaf1db7b9ce3e7cd1569755df26ea70ab0f07b",
   "codex-routing/skills/context-engineering/templates/UX_FLOWS.md.template": "8de3828c4abce885e3d81cc516d1e6244b0eafb6129d0495202694f22da937b8",
-  "codex-routing/skills/hybrid-pipeline/SKILL.md": "a056afcd0c6c74e1bafeb68b33fdfcf87f6130f6a56b85c2c6a0c70855e4f1be",
+  "codex-routing/skills/hybrid-pipeline/SKILL.md": "8021a85232e6217be96df1044cb7e82f8cdfee35bd2da69129b1f6482d30d30a",
   "codex-routing/skills/hybrid-pipeline/licenses/cursor-pstack-MIT": "bc957ca6bee02792566a1a028d105e02e247c6e77cf057061674273da77b200e",
   "codex-routing/skills/hybrid-pipeline/licenses/phthomas-MIT": "ebabcf493e18dc0eb4a22117c9b307d26f4ac05ba6bafdd2038d414b1e348164",
   "codex-routing/skills/hybrid-pipeline/licenses/pstack-port-MIT": "5b1faca8cef6b7433b49c812c5e9e04bb1eb73b67171d67729983e0b46b9bb78",
@@ -33,8 +33,8 @@
   "codex-routing/skills/thermo-nuclear-code-quality-review/SKILL.md": "35f68c89a24f690eaba7f77c637d3b7dc1cb0fc7bf17670606ffd83f074fa626",
   "codex-routing/source-audit.md": "689e096883dd54650a51f50874ad0b43d0cb57f9f84e67f1d54d2e84be89a5ba",
   "codex-routing/tests/test_governance.py": "dec20310eddc35cdf7c35c4c96e4964c026afa074802acb15d732a1f95cd8053",
-  "codex-routing/tests/test_routing.py": "57cd1a1e23ce2bf8bb4a4b3dbffa557f9512bfb6a98a1c43e0762369fc86620f",
+  "codex-routing/tests/test_routing.py": "b2b6b93732610203d2576d53c8e1c4947dd01d11d4aea9a863edcf2772a376a4",
   "codex-routing/tests/test_scaffold_context.py": "5cece856772ee11c19142f5833cb6b946c57db5d4286b6d9a8ba63c8453ecd79",
   "codex-routing/tests/test_windows.py": "3aa40ea0988c63f284425092cd1908c392eb43ffda22884fd219735c22a6c966",
-  "shared/AGENTS.md": "3c133457327a69203b14d4dea7cdd44e9488bd8a6d91dab44e368caeeaa3aa7b"
+  "shared/AGENTS.md": "140e1165aa147534e3a1c86aa4ecc2e17a2558922bad0cef88e591e76b59862d"
 }

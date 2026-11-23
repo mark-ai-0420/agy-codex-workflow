@@ -9,11 +9,11 @@ Use `python3 <workflow-checkout>/codex-routing/agy-codex` on POSIX or `python <w
 
 | Operation/profile | Level 0 | Level 1 | Level 2 |
 | --- | --- | --- | --- |
-| Implementation: small | gpt-6-luna / xhigh | gpt-6.2-sol / medium | gpt-6.2-sol / high |
-| Implementation: standard | gpt-6.2-sol / medium | gpt-6.2-sol / high | gpt-6.2-astra / medium |
-| Implementation: complex (including high risk) | gpt-6.2-astra / medium | gpt-6.2-astra / high | gpt-6.2-astra / xhigh |
-| Independent review / spec_review: standard | gpt-6.2-sol / low | gpt-6.2-sol / medium | gpt-6.2-astra / medium |
-| Independent review / spec_review: high_risk or deep | gpt-6.2-astra / medium | gpt-6.2-astra / high | unavailable |
+| Implementation: small | gpt-6.2-sol / low | gpt-6.2-sol / medium | gpt-6.2-sol / high |
+| Implementation: standard | gpt-6.2-sol / medium | gpt-6.2-sol / high | gpt-6.2-astra / low |
+| Implementation: complex (including high risk) | gpt-6.2-astra / low | gpt-6.2-astra / medium | gpt-6.2-astra / high |
+| Independent review / spec_review: standard | gpt-6.2-sol / low | gpt-6.2-sol / medium | gpt-6.2-sol / high |
+| Independent review / spec_review: high_risk or deep | gpt-6.2-astra / low | gpt-6.2-astra / medium | gpt-6.2-astra / high |
 
 `small` remains bounded, no architecture/security/migrations/broad refactor. `standard` covers ordinary scoped features and debugging. Known architectural, security, migration, concurrency and sensitive-contract work starts `complex`; high-risk work also needs recorded AGY scope approval. Choose actual risk, not file count or prompt keywords.
 
@@ -35,7 +35,7 @@ agy-codex --route complex --risk high --agy-approved --cd /absolute/repository -
 agy-codex --route complex --risk high --deep-review --cd /absolute/repository --dry-run 'High-risk review scope and raw evidence'
 ```
 
-Use the installed absolute wrapper path above if `agy-codex` is not on PATH. A single `-` prompt reads stdin. Task text and escalation reason remain literal arguments; do not interpolate them into shell commands. `--allow-non-git` explicitly permits configuration work outside Git without changing the sandbox. `--read-only` alone is analysis using the implementation profile, not independent review. Standard review starts GPT-6.2 Sol low even for complex implementation. `--deep-review` requires complex and selects the high-risk review profile at GPT-6.2 Astra medium. High-risk review requires `--deep-review`.
+Use the installed absolute wrapper path above if `agy-codex` is not on PATH. A single `-` prompt reads stdin. Task text and escalation reason remain literal arguments; do not interpolate them into shell commands. `--allow-non-git` explicitly permits configuration work outside Git without changing the sandbox. `--read-only` alone is analysis using the implementation profile, not independent review. Standard review starts GPT-6.2 Sol low even for complex implementation. `--deep-review` requires complex and selects the high-risk review profile at GPT-6.2 Astra low. High-risk review requires `--deep-review`.
 
 During Elephant brainstorm/draft, AGY probes assumptions and writes a self-contained handoff/linked specification without substantive application code. Before implementation, `--spec-review` is mandatory for complex/high-risk/cross-module specifications, optional for bounded standard work and skipped for trivial edits. It is mutually exclusive with `--review` and `--read-only`; it may combine with `--deep-review` (required for high risk, still complex-only). Operation `spec_review` uses the `review.standard` escalation chain, or `review.high_risk` for deep/high risk, independent of implementation route. It enforces `--ephemeral`, read-only sandbox, `agents.enabled=false` and `features.multi_agent_v2=false`.
 

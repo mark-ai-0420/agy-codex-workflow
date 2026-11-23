@@ -42,8 +42,7 @@ class RoutingTests(unittest.TestCase):
                       'models': [{'slug': name, 'visibility': 'list',
                                   'supported_reasoning_levels': [{'effort': v} for v in efforts]}
                                  for name, efforts in [('gpt-6.2-sol', ['low', 'medium', 'high']),
-                                                       ('gpt-6.2-astra', ['medium', 'high', 'xhigh']),
-                                                       ('gpt-6-luna', ['xhigh'])]]}
+                                                       ('gpt-6.2-astra', ['low', 'medium', 'high'])]]}
         self.write_cache()
         self.spec = '## Goal\nBuild the thing.\n\n## Acceptance Criteria\n- It works.\n'
         self.digest = hashlib.sha256(self.spec.encode()).hexdigest()
@@ -82,11 +81,11 @@ class RoutingTests(unittest.TestCase):
         return r.stderr
 
     def test_complete_start_and_escalation_matrix(self):
-        small = [('gpt-6-luna', 'xhigh'), ('gpt-6.2-sol', 'medium'), ('gpt-6.2-sol', 'high')]
-        standard = [('gpt-6.2-sol', 'medium'), ('gpt-6.2-sol', 'high'), ('gpt-6.2-astra', 'medium')]
-        complex_route = [('gpt-6.2-astra', 'medium'), ('gpt-6.2-astra', 'high'), ('gpt-6.2-astra', 'xhigh')]
-        review = [('gpt-6.2-sol', 'low'), ('gpt-6.2-sol', 'medium'), ('gpt-6.2-astra', 'medium')]
-        deep = [('gpt-6.2-astra', 'medium'), ('gpt-6.2-astra', 'high')]
+        small = [('gpt-6.2-sol', 'low'), ('gpt-6.2-sol', 'medium'), ('gpt-6.2-sol', 'high')]
+        standard = [('gpt-6.2-sol', 'medium'), ('gpt-6.2-sol', 'high'), ('gpt-6.2-astra', 'low')]
+        complex_route = [('gpt-6.2-astra', 'low'), ('gpt-6.2-astra', 'medium'), ('gpt-6.2-astra', 'high')]
+        review = [('gpt-6.2-sol', 'low'), ('gpt-6.2-sol', 'medium'), ('gpt-6.2-sol', 'high')]
+        deep = [('gpt-6.2-astra', 'low'), ('gpt-6.2-astra', 'medium'), ('gpt-6.2-astra', 'high')]
         cases = [
             ('small', [], 'implementation', 'small', small),
             ('standard', [], 'implementation', 'standard', standard),
@@ -114,8 +113,6 @@ class RoutingTests(unittest.TestCase):
             self.refused(*flags)
         for reason in ['','evidence']:
             self.refused('--route','standard','--escalation-reason',reason)
-        self.refused('--route', 'complex', '--deep-review', '--escalation-level', '2',
-                     '--escalation-reason', 'evidence')
         for level in ['-1','3']:
             self.refused('--route','standard','--escalation-level',level,'--escalation-reason','evidence')
 
@@ -149,8 +146,8 @@ class RoutingTests(unittest.TestCase):
             if '--deep-review' in flags:self.assertIn('thermo-nuclear-code-quality-review',d['argv'][-1])
 
     def test_spec_review_routes_escalation_isolation_and_protocol(self):
-        standard = [('gpt-6.2-sol', 'low'), ('gpt-6.2-sol', 'medium'), ('gpt-6.2-astra', 'medium')]
-        deep = [('gpt-6.2-astra', 'medium'), ('gpt-6.2-astra', 'high')]
+        standard = [('gpt-6.2-sol', 'low'), ('gpt-6.2-sol', 'medium'), ('gpt-6.2-sol', 'high')]
+        deep = [('gpt-6.2-astra', 'low'), ('gpt-6.2-astra', 'medium'), ('gpt-6.2-astra', 'high')]
         cases = [
             ('small', [], 'standard', standard),
             ('standard', [], 'standard', standard),
@@ -193,8 +190,8 @@ class RoutingTests(unittest.TestCase):
         self.assertIn('requires --deep-review', self.refused('--route', 'complex', '--risk', 'high', '--spec-review'))
         self.refused('--route', 'standard', '--spec-review', '--deep-review')
         self.refused('--route', 'standard', '--risk', 'high', '--spec-review', '--deep-review')
-        self.assertIn('Unsupported escalation level', self.refused(
-            '--route', 'complex', '--spec-review', '--deep-review', '--escalation-level', '2',
+        self.assertIn('invalid choice', self.refused(
+            '--route', 'complex', '--spec-review', '--deep-review', '--escalation-level', '3',
             '--escalation-reason', 'Unresolved boundary'))
 
     def test_spec_review_live_dispatch_sets_reviewing(self):

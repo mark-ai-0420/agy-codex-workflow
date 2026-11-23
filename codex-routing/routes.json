@@ -3,8 +3,8 @@
   "implementation": {
     "small": [
       {
-        "model": "gpt-6-luna",
-        "reasoning_effort": "xhigh"
+        "model": "gpt-6.2-sol",
+        "reasoning_effort": "low"
       },
       {
         "model": "gpt-6.2-sol",
@@ -26,10 +26,14 @@
       },
       {
         "model": "gpt-6.2-astra",
-        "reasoning_effort": "medium"
+        "reasoning_effort": "low"
       }
     ],
     "complex": [
+      {
+        "model": "gpt-6.2-astra",
+        "reasoning_effort": "low"
+      },
       {
         "model": "gpt-6.2-astra",
         "reasoning_effort": "medium"
@@ -37,10 +41,6 @@
       {
         "model": "gpt-6.2-astra",
         "reasoning_effort": "high"
-      },
-      {
-        "model": "gpt-6.2-astra",
-        "reasoning_effort": "xhigh"
       }
     ]
   },
@@ -55,11 +55,15 @@
         "reasoning_effort": "medium"
       },
       {
-        "model": "gpt-6.2-astra",
-        "reasoning_effort": "medium"
+        "model": "gpt-6.2-sol",
+        "reasoning_effort": "high"
       }
     ],
     "high_risk": [
+      {
+        "model": "gpt-6.2-astra",
+        "reasoning_effort": "low"
+      },
       {
         "model": "gpt-6.2-astra",
         "reasoning_effort": "medium"
