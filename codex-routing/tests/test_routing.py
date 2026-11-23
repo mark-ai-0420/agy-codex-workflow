@@ -41,8 +41,9 @@ class RoutingTests(unittest.TestCase):
         self.cache = {'fetched_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
                       'models': [{'slug': name, 'visibility': 'list',
                                   'supported_reasoning_levels': [{'effort': v} for v in efforts]}
-                                 for name, efforts in [('gpt-6-luna', ['xhigh']),
-                                                       ('gpt-6.1-sol', ['low', 'medium', 'high'])]]}
+                                 for name, efforts in [('gpt-6.2-sol', ['low', 'medium', 'high']),
+                                                       ('gpt-6.2-astra', ['medium', 'high', 'xhigh']),
+                                                       ('gpt-6-luna', ['xhigh'])]]}
         self.write_cache()
         self.spec = '## Goal\nBuild the thing.\n\n## Acceptance Criteria\n- It works.\n'
         self.digest = hashlib.sha256(self.spec.encode()).hexdigest()
@@ -81,14 +82,21 @@ class RoutingTests(unittest.TestCase):
         return r.stderr
 
     def test_complete_start_and_escalation_matrix(self):
-        cases = [('small', [], 'implementation', 'small', [('gpt-6-luna','xhigh'),('gpt-6.1-sol','medium'),('gpt-6.1-sol','high')]),
-                 ('standard', [], 'implementation', 'standard', [('gpt-6-luna','xhigh'),('gpt-6.1-sol','medium'),('gpt-6.1-sol','high')]),
-                 ('complex', [], 'implementation', 'complex', [('gpt-6.1-sol','medium'),('gpt-6.1-sol','high')]),
-                 ('complex', ['--risk','high','--agy-approved'], 'implementation', 'complex', [('gpt-6.1-sol','medium'),('gpt-6.1-sol','high')]),
-                 ('standard', ['--review'], 'review', 'standard', [('gpt-6.1-sol','low'),('gpt-6.1-sol','medium'),('gpt-6.1-sol','high')]),
-                 ('complex', ['--review'], 'review', 'standard', [('gpt-6.1-sol','low'),('gpt-6.1-sol','medium'),('gpt-6.1-sol','high')]),
-                 ('complex', ['--deep-review'], 'review', 'high_risk', [('gpt-6.1-sol','medium'),('gpt-6.1-sol','high')]),
-                 ('complex', ['--risk','high','--deep-review'], 'review', 'high_risk', [('gpt-6.1-sol','medium'),('gpt-6.1-sol','high')])]
+        small = [('gpt-6-luna', 'xhigh'), ('gpt-6.2-sol', 'medium'), ('gpt-6.2-sol', 'high')]
+        standard = [('gpt-6.2-sol', 'medium'), ('gpt-6.2-sol', 'high'), ('gpt-6.2-astra', 'medium')]
+        complex_route = [('gpt-6.2-astra', 'medium'), ('gpt-6.2-astra', 'high'), ('gpt-6.2-astra', 'xhigh')]
+        review = [('gpt-6.2-sol', 'low'), ('gpt-6.2-sol', 'medium'), ('gpt-6.2-astra', 'medium')]
+        deep = [('gpt-6.2-astra', 'medium'), ('gpt-6.2-astra', 'high')]
+        cases = [
+            ('small', [], 'implementation', 'small', small),
+            ('standard', [], 'implementation', 'standard', standard),
+            ('complex', [], 'implementation', 'complex', complex_route),
+            ('complex', ['--risk', 'high', '--agy-approved'], 'implementation', 'complex', complex_route),
+            ('standard', ['--review'], 'review', 'standard', review),
+            ('complex', ['--review'], 'review', 'standard', review),
+            ('complex', ['--deep-review'], 'review', 'high_risk', deep),
+            ('complex', ['--risk', 'high', '--deep-review'], 'review', 'high_risk', deep),
+        ]
         for route, flags, operation, profile, levels in cases:
             for level, (model, effort) in enumerate(levels):
                 with self.subTest(route=route,flags=flags,level=level):
@@ -106,8 +114,8 @@ class RoutingTests(unittest.TestCase):
             self.refused(*flags)
         for reason in ['','evidence']:
             self.refused('--route','standard','--escalation-reason',reason)
-        for flags in [[],['--deep-review']]:
-            self.refused('--route','complex',*flags,'--escalation-level','2','--escalation-reason','evidence')
+        self.refused('--route', 'complex', '--deep-review', '--escalation-level', '2',
+                     '--escalation-reason', 'evidence')
         for level in ['-1','3']:
             self.refused('--route','standard','--escalation-level',level,'--escalation-reason','evidence')
 
@@ -141,22 +149,24 @@ class RoutingTests(unittest.TestCase):
             if '--deep-review' in flags:self.assertIn('thermo-nuclear-code-quality-review',d['argv'][-1])
 
     def test_spec_review_routes_escalation_isolation_and_protocol(self):
+        standard = [('gpt-6.2-sol', 'low'), ('gpt-6.2-sol', 'medium'), ('gpt-6.2-astra', 'medium')]
+        deep = [('gpt-6.2-astra', 'medium'), ('gpt-6.2-astra', 'high')]
         cases = [
-            ('small', [], 'standard', ['low', 'medium', 'high']),
-            ('standard', [], 'standard', ['low', 'medium', 'high']),
-            ('complex', [], 'standard', ['low', 'medium', 'high']),
-            ('complex', ['--deep-review'], 'high_risk', ['medium', 'high']),
-            ('complex', ['--risk', 'high', '--deep-review'], 'high_risk', ['medium', 'high']),
+            ('small', [], 'standard', standard),
+            ('standard', [], 'standard', standard),
+            ('complex', [], 'standard', standard),
+            ('complex', ['--deep-review'], 'high_risk', deep),
+            ('complex', ['--risk', 'high', '--deep-review'], 'high_risk', deep),
         ]
-        for route, flags, profile, efforts in cases:
-            for level, effort in enumerate(efforts):
+        for route, flags, profile, levels in cases:
+            for level, (model, effort) in enumerate(levels):
                 with self.subTest(route=route, flags=flags, level=level):
                     args = ['--route', route, '--spec-review', *flags, '--escalation-level', str(level)]
                     if level:
                         args += ['--escalation-reason', 'Unresolved spec boundary; recorded in handoff']
                     data = self.result(*args)
                     self.assertEqual((data['operation'], data['profile'], data['model'], data['reasoning_effort']),
-                                     ('spec_review', profile, 'gpt-6.1-sol', effort))
+                                     ('spec_review', profile, model, effort))
                     self.assertTrue(data['spec_review'])
                     self.assertTrue(data['independent_review'])
                     self.assertFalse(data['native_subagents'])
@@ -393,7 +403,7 @@ class RoutingTests(unittest.TestCase):
 
     def test_analysis_retains_implementation_profile_and_no_review_claim(self):
         d=self.result('--route','standard','--read-only','--allow-non-git')
-        self.assertEqual((d['operation'],d['profile'],d['model']),('analysis','standard','gpt-6-luna'))
+        self.assertEqual((d['operation'],d['profile'],d['model']),('analysis','standard','gpt-6.2-sol'))
         self.assertFalse(d['independent_review']);self.assertNotIn('--ephemeral',d['argv'])
         self.assertIn('--skip-git-repo-check',d['argv'])
         self.assertIn('This is research/read-only analysis. Do not edit files or install dependencies.',d['argv'][-1])

@@ -284,6 +284,7 @@ def main():
         'Descendants must coordinate worktree-wide mutations and dependency installation with the lead before acting. '
         'Report checks and stop affected work on security or architecture conflicts. '
         'Allow at most two autonomous repair attempts per failed check cycle, then escalate. '
+        'On macOS, the sandbox denies LaunchServices; do not launch GUI browser binaries (such as Chrome or E2E browser tests) in this sandbox to avoid SIGABRT aborts. Run unit, type, and build checks; leave browser verification to AGY. '
     )
     if reviewing:
         instructions += 'Do not spawn children. The checkout lock excludes cooperating wrapped leads and reviewers during this review. '

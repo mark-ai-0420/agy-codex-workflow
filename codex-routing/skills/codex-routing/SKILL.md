@@ -1,6 +1,6 @@
 ---
 name: codex-routing
-description: Route AGY delegation to verified Codex CLI implementation or independent review profiles, with explicit evidence-based escalation. Default implementation uses GPT-6 Luna at xhigh reasoning.
+description: Route AGY delegation to verified Codex CLI implementation or independent review profiles, with explicit evidence-based escalation. Standard implementation uses GPT-6.2 Sol at medium reasoning.
 ---
 
 # Verified model routing
@@ -9,10 +9,11 @@ Use `python3 <workflow-checkout>/codex-routing/agy-codex` on POSIX or `python <w
 
 | Operation/profile | Level 0 | Level 1 | Level 2 |
 | --- | --- | --- | --- |
-| Implementation: small or standard | gpt-6-luna / xhigh | gpt-6.1-sol / medium | gpt-6.1-sol / high |
-| Implementation: complex (including high risk) | gpt-6.1-sol / medium | gpt-6.1-sol / high | unavailable |
-| Independent review / spec_review: standard | gpt-6.1-sol / low | gpt-6.1-sol / medium | gpt-6.1-sol / high |
-| Independent review / spec_review: high_risk or deep | gpt-6.1-sol / medium | gpt-6.1-sol / high | unavailable |
+| Implementation: small | gpt-6-luna / xhigh | gpt-6.2-sol / medium | gpt-6.2-sol / high |
+| Implementation: standard | gpt-6.2-sol / medium | gpt-6.2-sol / high | gpt-6.2-astra / medium |
+| Implementation: complex (including high risk) | gpt-6.2-astra / medium | gpt-6.2-astra / high | gpt-6.2-astra / xhigh |
+| Independent review / spec_review: standard | gpt-6.2-sol / low | gpt-6.2-sol / medium | gpt-6.2-astra / medium |
+| Independent review / spec_review: high_risk or deep | gpt-6.2-astra / medium | gpt-6.2-astra / high | unavailable |
 
 `small` remains bounded, no architecture/security/migrations/broad refactor. `standard` covers ordinary scoped features and debugging. Known architectural, security, migration, concurrency and sensitive-contract work starts `complex`; high-risk work also needs recorded AGY scope approval. Choose actual risk, not file count or prompt keywords.
 
@@ -34,7 +35,7 @@ agy-codex --route complex --risk high --agy-approved --cd /absolute/repository -
 agy-codex --route complex --risk high --deep-review --cd /absolute/repository --dry-run 'High-risk review scope and raw evidence'
 ```
 
-Use the installed absolute wrapper path above if `agy-codex` is not on PATH. A single `-` prompt reads stdin. Task text and escalation reason remain literal arguments; do not interpolate them into shell commands. `--allow-non-git` explicitly permits configuration work outside Git without changing the sandbox. `--read-only` alone is analysis using the implementation profile, not independent review. Standard review starts Sol low even when `--route complex` built the implementation; `--deep-review` requires complex and selects the high-risk review profile at Sol medium. High-risk review requires `--deep-review`.
+Use the installed absolute wrapper path above if `agy-codex` is not on PATH. A single `-` prompt reads stdin. Task text and escalation reason remain literal arguments; do not interpolate them into shell commands. `--allow-non-git` explicitly permits configuration work outside Git without changing the sandbox. `--read-only` alone is analysis using the implementation profile, not independent review. Standard review starts GPT-6.2 Sol low even for complex implementation. `--deep-review` requires complex and selects the high-risk review profile at GPT-6.2 Astra medium. High-risk review requires `--deep-review`.
 
 During Elephant brainstorm/draft, AGY probes assumptions and writes a self-contained handoff/linked specification without substantive application code. Before implementation, `--spec-review` is mandatory for complex/high-risk/cross-module specifications, optional for bounded standard work and skipped for trivial edits. It is mutually exclusive with `--review` and `--read-only`; it may combine with `--deep-review` (required for high risk, still complex-only). Operation `spec_review` uses the `review.standard` escalation chain, or `review.high_risk` for deep/high risk, independent of implementation route. It enforces `--ephemeral`, read-only sandbox, `agents.enabled=false` and `features.multi_agent_v2=false`.
 
@@ -54,7 +55,7 @@ Under exactly one `## Verification Results` section, record `- Spec review: Pass
 
 This is cooperative admission control, not authentication. A caller can forge a verdict, delete linked-spec records without changing the canonical hash, use the override, or modify files between validation and launch. Direct Codex sessions bypass the wrapper entirely. The wrapper never writes the handoff. Confirmed usage-exhaustion recovery remains governed by hybrid-pipeline.
 
-The wrapper checks an unmodified signed-in CODEX_HOME catalog: exact visible model ID, effort and freshness (24 hours). Refresh through Codex app-server `model/list` when needed; do not edit the cache. Catalog visibility is not entitlement proof; a completed live invocation verifies access for that request. Unsupported/stale settings fail closed with no substitution. A capacity, auth, network or catalog refusal does not authorize model escalation or quota takeover.
+GPT-6.2 requires Codex CLI 0.166.0 or later. The wrapper checks an unmodified signed-in CODEX_HOME catalog: exact visible model ID, effort and freshness (24 hours). Refresh through `model/list` on a compatible Codex app-server when needed. Older clients sharing CODEX_HOME can rewrite the catalog and omit GPT-6.2. Resolve conflicting client versions before activating GPT-6.2 routes on that host. Catalog visibility is not entitlement proof; a completed live invocation verifies access for that request. Unsupported/stale settings fail closed with no substitution. A capacity, auth, network or catalog refusal does not authorize model escalation or quota takeover.
 
 ## Evidence-based escalation
 
@@ -64,7 +65,7 @@ AGY may select and record a supported step-up within already approved scope and 
 - Review: a material question remains unresolved because the reviewer cannot establish the failure scenario, trace the affected contract or determine necessary coverage. A clear actionable finding goes to the builder, not automatically to a stronger reviewer. If review uncovers actual high risk, reclassify it and use complex/high-risk review with the same neutral inputs and relevant lens.
 - Security findings and architectural conflicts freeze affected work for AGY reassessment immediately. Resolve missing requirements, credentials, dependencies or executable checks as their actual blockers; model strength cannot supply missing evidence.
 - Under existing handoff headings record prior profile/level/model, the blocker or question, raw evidence, repair/review counts, selected next profile/level/model, current owner and remaining criteria. Keep personal data and credentials out.
-- Changing models does not reset repair counters for the same blocker. After two autonomous repairs, a step-up may diagnose; further edits require AGY to record a materially revised approach. If that revised approach fails or Sol high cannot resolve the question, report the blocker to the user. Keep the maximum of three review cycles; do not evade it with new sessions, children or renamed blockers.
+- Changing models does not reset repair counters for the same blocker. After two autonomous repairs, a step-up may diagnose; further edits require AGY to record a materially revised approach. If that revised approach fails or the final configured level cannot resolve the question, report the blocker to the user. Keep the maximum of three review cycles; do not evade it with new sessions, children or renamed blockers.
 
 For a higher level, add `--escalation-level N --escalation-reason 'Observed evidence and unresolved question; recorded in handoff'`. Levels are relative to the selected profile and are only 0, 1 or 2 where configured; do not skip a lower supported step without recording why it is unsuitable. A nonzero level requires a nonempty reason, a reason at level zero is rejected, and a level beyond that profile's chain is rejected. These fields record assertions; they do not authenticate evidence or grant approval. Dry-run exposes operation, profile, level, reason, exact model/effort and argv.
 
