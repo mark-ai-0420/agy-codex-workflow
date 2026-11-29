@@ -90,6 +90,24 @@ def check_spec_gate(checkout, sections, digest):
             fail('Spec gate: linked-spec ' + name + ': ' + str(exc) + '; run --spec-review.')
 
 
+def resolve_last_message(value, checkout, read_only):
+    if not value.strip():
+        fail('--output-last-message requires a nonempty file path.')
+    try:
+        path = Path(value).expanduser().resolve(strict=False)
+    except RuntimeError as exc:
+        fail('Cannot resolve --output-last-message: ' + str(exc))
+    if path.is_dir():
+        fail('--output-last-message must name a file, not a directory.')
+    if read_only:
+        # Directory identity catches case aliases even when the output file does not exist.
+        if path.is_relative_to(checkout) or any(
+            parent.exists() and parent.samefile(checkout) for parent in path.parents
+        ):
+            fail('--output-last-message must be outside the checkout for read-only operations.')
+    return path
+
+
 def find_codex():
     if os.name == 'nt':
         from governance_windows import absolute_path_entries
@@ -140,6 +158,8 @@ def main():
     parser.add_argument('--read-only', action='store_true', help='Research/read-only analysis; does not claim independent review')
     parser.add_argument('--review', action='store_true', help='Fresh read-only combined independent review')
     parser.add_argument('--spec-review', action='store_true', help='Fresh read-only pre-code EGM Goldfish specification review')
+    parser.add_argument('--structured-verdict', action='store_true', help='Request schema-constrained JSON from --spec-review')
+    parser.add_argument('-o', '--output-last-message', metavar='FILE', help='Write the final message to FILE, relative to the caller’s working directory')
     parser.add_argument('--spec-hash', action='store_true', help='Print canonical handoff spec hash without routing or locking')
     parser.add_argument('--skip-spec-review', metavar='REASON', help='Assert a reason to bypass an applicable spec gate; caller records it in the handoff')
     parser.add_argument('--deep-review', action='store_true', help='Add deep review lens; requires complex route')
@@ -154,6 +174,8 @@ def main():
         checkout, _ = governance.checkout_lock(target, args.allow_non_git)
         print(canonical_spec_hash(spec_sections(checkout)))
         return
+    if args.structured_verdict and not args.spec_review:
+        fail('--structured-verdict requires --spec-review.')
     if args.spec_review and (args.review or args.read_only):
         fail('--spec-review is not allowed with argument --review or --read-only.')
     if args.deep_review and args.route != 'complex':
@@ -170,6 +192,17 @@ def main():
     if not args.escalation_level and args.escalation_reason is not None:
         fail('--escalation-reason requires a nonzero --escalation-level.')
     root = Path(__file__).resolve().parent
+    schema_path = root / 'spec-review-schema.json'
+    if args.structured_verdict:
+        if not schema_path.is_file():
+            fail('Expected a regular schema file at ' + str(schema_path))
+        try:
+            # Python otherwise accepts NaN and Infinity, which are invalid JSON.
+            schema = json.loads(schema_path.read_text(encoding='utf-8'), parse_constant=fail)
+        except (OSError, ValueError, RecursionError) as exc:
+            fail('Cannot read ' + str(schema_path) + ': ' + str(exc))
+        if not isinstance(schema, dict):
+            fail(str(schema_path) + ' must contain a JSON object.')
     config = json.loads((root / 'routes.json').read_text(encoding='utf-8'))
     if config.get('schema_version') != 2:
         fail('Unsupported routing schema.')
@@ -186,6 +219,9 @@ def main():
     if not target.is_dir():
         fail('Target must be a directory.')
     checkout, lock_directory = governance.checkout_lock(target, args.allow_non_git)
+    output_last_message = None
+    if args.output_last_message is not None:
+        output_last_message = resolve_last_message(args.output_last_message, checkout, args.read_only or reviewing)
     gated = operation == 'implementation' and (args.route == 'complex' or args.risk == 'high')
     spec_gate = {'required': gated, 'status': 'not_required', 'spec_sha256': None, 'skip_reason': None}
     if args.skip_spec_review is not None:
@@ -251,20 +287,34 @@ def main():
             instructions += (
                 'Apply the pre-code EGM Goldfish Spec Protocol using only neutral requirements, the handoff '
                 'and linked specifications, and live repository access; never use a brainstorming transcript. '
-                'Return these four parts:\n'
-                '1. Comprehension Paraphrase: Cold-read and explain the specification back, including intended '
-                'behavior, file ownership and invariants. Flag ambiguity and every requirement needing guessing.\n'
-                '2. Architectural & Boundary Fit / Zoom-Out: Check live callers, module boundaries, '
-                'ARCHITECTURE.md and PRD.md where present; identify missing architectural evidence.\n'
-                '3. Adversarial Critic: Hunt edge cases, missing failure scenarios, security/trust boundaries '
-                'and unstated assumptions.\n'
-                '4. Implementation Readiness Verdict: Output READY or NOT_READY with concrete blockers, '
-                'minimal spec remedies, and echo the supplied canonical handoff gate SHA-256: '
-                + spec_gate['spec_sha256'] + ' (.agent-handoff.md). This is the exact specification version under review. '
-                'For READY, use this canonical hash in the Spec review: Passed verdict line, never a raw-file hash. '
-                'Compute linked-spec SHA-256 from their exact bytes and identify each path. Any additional '
-                'raw-file hashes are informational only, not for recording in the handoff verdict line.\n'
             )
+            if args.structured_verdict:
+                instructions += (
+                    'Return ONLY one JSON object conforming to the attached schema. '
+                    'In comprehension_paraphrase, explain intended behavior, file ownership, invariants and ambiguity. '
+                    'In architectural_fit, check live callers, module boundaries and existing architecture and product specs. '
+                    'In adversarial_critic, examine edge cases, failure scenarios, trust boundaries and unstated assumptions. '
+                    'Give the implementation readiness verdict (READY or NOT_READY) in verdict, list concrete blockers '
+                    'with locations, failure scenarios and minimal remedies in blockers, and report coverage_limits. '
+                    'Echo the supplied canonical handoff gate SHA-256 in canonical_spec_sha256: '
+                    + spec_gate['spec_sha256'] + '. In linked_specs, report each linked path and its raw-byte SHA-256.\n'
+                )
+            else:
+                instructions += (
+                    'Return these four parts:\n'
+                    '1. Comprehension Paraphrase: Cold-read and explain the specification back, including intended '
+                    'behavior, file ownership and invariants. Flag ambiguity and every requirement needing guessing.\n'
+                    '2. Architectural & Boundary Fit / Zoom-Out: Check live callers, module boundaries, '
+                    'ARCHITECTURE.md and PRD.md where present; identify missing architectural evidence.\n'
+                    '3. Adversarial Critic: Hunt edge cases, missing failure scenarios, security/trust boundaries '
+                    'and unstated assumptions.\n'
+                    '4. Implementation Readiness Verdict: Output READY or NOT_READY with concrete blockers, '
+                    'minimal spec remedies, and echo the supplied canonical handoff gate SHA-256: '
+                    + spec_gate['spec_sha256'] + ' (.agent-handoff.md). This is the exact specification version under review. '
+                    'For READY, use this canonical hash in the Spec review: Passed verdict line, never a raw-file hash. '
+                    'Compute linked-spec SHA-256 from their exact bytes and identify each path. Any additional '
+                    'raw-file hashes are informational only, not for recording in the handoff verdict line.\n'
+                )
         else:
             instructions += (
                 'Inspect the exact scoped diff, relevant untracked files, connected callers, neutral '
@@ -304,12 +354,19 @@ def main():
     if reviewing:
         command[2:2] = ['-c', 'features.multi_agent_v2=false']
         command.insert(2, '--ephemeral')
+    if args.structured_verdict:
+        command[2:2] = ['--output-schema', str(schema_path)]
+    if output_last_message is not None:
+        command[2:2] = ['-o', str(output_last_message)]
     if args.dry_run:
         print(json.dumps({'route': args.route, 'operation': operation, 'profile': profile,
                           'escalation_level': args.escalation_level, 'escalation_reason': args.escalation_reason,
                           'model': model, 'reasoning_effort': effort,
                           'catalog_fetched_at': cache['fetched_at'], 'independent_review': reviewing,
                           'deep_review': args.deep_review, 'spec_review': args.spec_review, 'spec_gate': spec_gate,
+                          'structured_verdict': args.structured_verdict,
+                          'output_schema': str(schema_path) if args.structured_verdict else None,
+                          'output_last_message': str(output_last_message) if output_last_message else None,
                           'native_subagents': not reviewing, 'native_concurrency': 'native default', 'native_depth': 'native default',
                           'checkout': str(checkout), 'lock_directory': str(lock_directory),
                           'risk': args.risk, 'lock_scope': 'one lead or reviewer per canonical checkout', 'argv': command,

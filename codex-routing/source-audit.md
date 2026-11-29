@@ -10,7 +10,7 @@ Originally audited 2026-10-10, Asia/Manila. Public Markdown was downloaded from 
 | cursor/plugins | `d73344bee8cf22e53b9d5f4cf5749d38ba38c174` | [pstack/skills/architect/SKILL.md](https://github.com/cursor/plugins/blob/d73344bee8cf22e53b9d5f4cf5749d38ba38c174/pstack/skills/architect/SKILL.md) | `922238947195f2fb825e90688bb6cfa520b81a35a7bee12223c73a6cf96ae64b` |
 | michael-denyer/pstack-claude | `24c96b1eed2b07c62d0f88f0764a2954ed1d911a` | [plugins/pstack/skills/thermo-nuclear-code-quality-review/SKILL.md](https://github.com/michael-denyer/pstack-claude/blob/24c96b1eed2b07c62d0f88f0764a2954ed1d911a/plugins/pstack/skills/thermo-nuclear-code-quality-review/SKILL.md) | `35f68c89a24f690eaba7f77c637d3b7dc1cb0fc7bf17670606ffd83f074fa626` |
 
-## Current packaged skill files (verified 2026-10-15)
+## Packaged skill files as of 2026-10-15
 
 Each packaged SKILL.md below is byte-for-byte identical to its staged file from the pinned commit. The Caveman README is copied from the same pinned commit as supporting upstream documentation.
 
@@ -82,3 +82,16 @@ The existing handoff/ARCHITECTURE.md/PRD.md remain the planning sources. No sepa
 Local wrapper extension enforces the pre-code gate for complex or high-risk implementation in dry-run and live mode, using the handoff at the checkout root returned by `governance.checkout_lock`. `--spec-hash` makes the canonical Goal/Acceptance Criteria identity reproducible without Codex, model catalogs or checkout-lock acquisition; normalized line endings give the same hash on POSIX and Windows. `--spec-review` supplies this canonical hash for the reviewer to echo. Raw whole-handoff hashes are informational only; linked-spec records retain raw-byte SHA-256. Verdict and linked-record parsing fail closed; handoff reads are bounded and strict UTF-8. `--skip-spec-review REASON` explicitly bypasses only admission, warns and appears in dry-run output; the caller records it and all other launch requirements remain.
 
 Trust limits: this is cooperative admission control, not authentication. Verdicts can be forged, linked-spec records deleted without changing the canonical hash, files modified between validation and launch, and the gate bypassed via override or direct Codex sessions. The parser treats level-two headings inside fenced blocks as section boundaries; Owned Files and the linked-spec inventory are outside the canonical hash. The wrapper verifies recorded linked specs rather than discovering them. No upstream code/dependency, scaffold audit change, host synchronization or release authorization is introduced. The two autonomous spec-refinement cycles, three review cycles, confirmed-usage-exhaustion recovery and existing human gates remain unchanged.
+
+## Structured spec review and workflow updates (2026-11-29)
+
+Both updated skills come from the staged DietrichGebert/ponytail commit `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`. The debt skill reports shortcut markers read-only by default. Persisting its ledger, for example to `PONYTAIL-DEBT.md`, requires an explicit user request. The package includes the same license for both skills.
+
+| Packaged skill | Pinned SKILL.md SHA-256 |
+| --- | --- |
+| `ponytail` | `9badd22a32e19cb884e46dfa8d3aae82bb81dfa5484105b8b4f0262df823a509` |
+| `ponytail-debt` | `b5ec2762f6ba8c4af9ea7173aa6c9f91b88655a25e43f9de0264f6ce8722b25f` |
+
+The local wrapper maps `--spec-review --structured-verdict` to a schema-constrained JSON verdict and `-o / --output-last-message` to a caller-selected final-response file. Read-only launches check the resolved destination and existing ancestor identities against the checkout at launch. This cooperative boundary assumes a stable caller-controlled destination and cannot guard against hard links or concurrent path changes.
+
+The pipeline borrows TracerKit’s thin, independently testable vertical slices for drafting and OpenSpec’s living-spec update at handoff closure. Both patterns fit the existing handoff and planning documents. Adding github/spec-kit or BMAD-METHOD would duplicate that planning workflow. Caveman’s proxy and hook layers would add runtime and host integration for a writing style already provided by the packaged skill.

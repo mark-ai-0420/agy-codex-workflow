@@ -15,7 +15,7 @@ When no project handoff convention exists, use `.agent-handoff.md` with these he
 
 ## Elephant brainstorm and draft; pre-code Goldfish gate
 
-During ideation and specification drafting, AGY is the deep-context Elephant: probe assumptions, user journeys, operational limits, failure cases and trade-offs before choosing an approach. Write no substantive application code in this phase. Produce a self-contained specification in the existing handoff and linked `ARCHITECTURE.md` / `PRD.md` where applicable; record decisions, boundaries, invariants, owned files and observable acceptance criteria instead of relying on conversation memory. Keep the existing planning system.
+During ideation and specification drafting, AGY is the deep-context Elephant: probe assumptions, user journeys, operational limits, failure cases and trade-offs before choosing an approach. Write no substantive application code in this phase. Produce a self-contained specification in the existing handoff and linked `ARCHITECTURE.md` / `PRD.md` where applicable; record decisions, boundaries, invariants, owned files and observable acceptance criteria instead of relying on conversation memory. Keep the existing planning system. For multi-layer features, prefer thin vertical slices spanning schema → service → API → UI → tests as applicable. Give each slice an outcome that can be tested end to end.
 
 Before builder launch, a Goldfish `--spec-review` is mandatory for complex, high-risk or cross-module work, optional for bounded standard work, and skipped for trivial edits. Use one fresh ephemeral read-only child-free session with only neutral requirements, the handoff and linked specs, and live repository access. Exclude brainstorming transcripts and the drafter's verdict. This means a fresh model session, not isolation from global/project instructions. Use the review profile, not the implementation route's model:
 
@@ -45,7 +45,7 @@ Run ONE fresh `agy-codex --review` invocation. Pass neutral requirements, exact 
 
 For high risk, choose `--route complex --deep-review`: this includes the local thermo-nuclear lens in the same combined review. Add a specialist only for a documented capability gap or explicit requirement. Test failures go to the builder before review. If an essential check is blocked, resolve it or report the missing evidence; a review can still identify defects but cannot establish completion of the blocked check.
 
-Codex fixes confirmed blockers and reruns relevant checks. Re-review only modified deltas/affected contracts; unchanged reviewed code keeps its verdict. Stop unresolved loops after three fix/review cycles and report remaining blockers. AGY validates relevant UI/browser flows and accepts based on evidence. Human approval gates remain intact, especially remote push.
+Codex fixes confirmed blockers and reruns relevant checks. Re-review only modified deltas/affected contracts; unchanged reviewed code keeps its verdict. Stop unresolved loops after three fix/review cycles and report remaining blockers. AGY validates relevant UI/browser flows and accepts based on evidence. Human approval gates remain intact, especially remote push. Before closing an accepted feature or architectural handoff, AGY updates the existing `PRD.md` with durable requirement changes and `ARCHITECTURE.md` with durable architecture changes when the corresponding files exist.
 
 ## Codex usage exhaustion and AGY recovery
 

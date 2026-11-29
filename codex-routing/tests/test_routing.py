@@ -19,7 +19,7 @@ class RoutingTests(unittest.TestCase):
         self.base = Path(self.temp.name)
         self.package = self.base / 'routing'
         self.package.mkdir()
-        for name in ['agy-codex', 'routes.json']:
+        for name in ['agy-codex', 'routes.json', 'spec-review-schema.json']:
             shutil.copy2(ROOT / name, self.package / name)
         for name in ['governance.py', 'governance_windows.py']:
             shutil.copy2(ROOT / name, self.package / name)
@@ -193,6 +193,125 @@ class RoutingTests(unittest.TestCase):
         self.assertIn('invalid choice', self.refused(
             '--route', 'complex', '--spec-review', '--deep-review', '--escalation-level', '3',
             '--escalation-reason', 'Unresolved boundary'))
+
+    def test_spec_review_schema(self):
+        schema = json.loads((self.package / 'spec-review-schema.json').read_text(encoding='utf-8'))
+
+        def object_fields(definition, expected):
+            self.assertEqual(definition['type'], 'object')
+            self.assertIs(definition['additionalProperties'], False)
+            self.assertCountEqual(definition['required'], expected)
+            self.assertEqual(set(definition['properties']), set(expected))
+            return definition['properties']
+
+        fields = object_fields(schema, ['verdict', 'canonical_spec_sha256', 'comprehension_paraphrase',
+                                        'architectural_fit', 'adversarial_critic', 'coverage_limits',
+                                        'blockers', 'linked_specs'])
+        for field in fields.keys() - {'blockers', 'linked_specs'}:
+            self.assertEqual(fields[field]['type'], 'string')
+        self.assertCountEqual(fields['verdict']['enum'], ['READY', 'NOT_READY'])
+        pattern = '^[0-9a-f]{64}$'
+        self.assertEqual(fields['canonical_spec_sha256']['pattern'], pattern)
+        for name, expected in [('blockers', ['title', 'location', 'failure_scenario', 'minimal_remedy']),
+                               ('linked_specs', ['path', 'sha256'])]:
+            self.assertEqual(fields[name]['type'], 'array')
+            items = object_fields(fields[name]['items'], expected)
+            for item in items.values():
+                self.assertEqual(item['type'], 'string')
+        self.assertEqual(fields['linked_specs']['items']['properties']['sha256']['pattern'], pattern)
+
+    def test_structured_verdict_dispatch_and_prompt(self):
+        flags = ['--route', 'complex', '--spec-review']
+        plain = self.result(*flags)
+        self.assertIs(plain['structured_verdict'], False)
+        self.assertIsNone(plain['output_schema'])
+        self.assertIsNone(plain['output_last_message'])
+        self.assertNotIn('--output-schema', plain['argv'])
+        self.assertIn('Spec review: Passed', plain['argv'][-1])
+        data = self.result(*flags, '--structured-verdict')
+        self.assertIs(data['structured_verdict'], True)
+        schema = str((self.package / 'spec-review-schema.json').resolve())
+        self.assertEqual(data['output_schema'], schema)
+        argv = data['argv']
+        self.assertEqual(argv[argv.index('--output-schema') + 1], schema)
+        prompt = argv[-1]
+        for text in ('json', 'only', 'canonical_spec_sha256', 'linked_specs', self.digest):
+            self.assertIn(text, prompt.lower())
+        self.assertNotIn('Spec review: Passed', prompt)
+        self.assertEqual(self.result(*flags, '--structured-verdict', dry=False)['argv'], argv)
+
+    def test_structured_verdict_requires_spec_review_and_readable_json_object(self):
+        for flags in ([], ['--read-only'], ['--review'], ['--deep-review']):
+            with self.subTest(flags=flags):
+                self.refused('--route', 'complex', *flags, '--structured-verdict')
+        schema = self.package / 'spec-review-schema.json'
+        args = ['--route', 'complex', '--spec-review', '--structured-verdict']
+        for content in (b'{', b'[]', b'{"bad": "\xff"}'):
+            with self.subTest(content=content):
+                schema.write_bytes(content)
+                self.refused(*args)
+        schema.unlink()
+        self.refused(*args)
+        schema.mkdir()
+        self.refused(*args)
+
+    def test_structured_verdict_refuses_unreadable_schema(self):
+        schema = self.package / 'spec-review-schema.json'
+        mode = schema.stat().st_mode
+        try:
+            schema.chmod(0)
+            if os.access(schema, os.R_OK):
+                self.skipTest('requires enforceable read permissions')
+            self.refused('--route', 'complex', '--spec-review', '--structured-verdict')
+        finally:
+            schema.chmod(mode)
+
+    def test_output_last_message_resolves_from_caller_and_dry_run_preserves_files(self):
+        checkout = self.base / 'checkout'
+        checkout.mkdir()
+        output = self.base / 'review output.json'
+        for option in ('-o', '--output-last-message'):
+            flags = ['--route', 'standard', '--read-only', '--cd', str(checkout), option, output.name]
+            data = self.result(*flags)
+            self.assertEqual(data['output_last_message'], str(output.resolve()))
+            argv = data['argv']
+            self.assertEqual(argv[argv.index('-o') + 1], str(output.resolve()))
+            self.assertEqual(self.result(*flags, dry=False)['argv'], argv)
+            self.assertFalse(output.exists())
+            output.write_bytes(b'keep')
+            self.result(*flags)
+            self.assertEqual(output.read_bytes(), b'keep')
+            output.unlink()
+        self.result('--route', 'standard', '-o', str(checkout / 'build.txt'))
+        for invalid in ('', '   ', str(checkout)):
+            self.refused('--route', 'standard', '-o', invalid)
+
+    def test_read_only_output_refuses_checkout_and_descendants(self):
+        for operation in ('--read-only', '--review', '--deep-review', '--spec-review'):
+            for target in (self.base, self.base / 'missing' / 'out.txt'):
+                with self.subTest(operation=operation, target=target):
+                    self.refused('--route', 'complex', operation, '-o', str(target))
+
+    def test_output_via_symlink_respects_resolved_directory(self):
+        checkout = self.base / 'checkout'
+        checkout.mkdir()
+        alias = self.base / 'alias'
+        try:
+            alias.symlink_to(checkout, target_is_directory=True)
+        except OSError as error:
+            if os.name == 'nt':
+                self.skipTest(str(error))
+            raise
+        self.refused('--route', 'standard', '--cd', str(checkout), '-o', str(alias))
+        self.refused('--route', 'standard', '--review', '--cd', str(checkout), '-o', str(alias / 'out.txt'))
+
+    def test_read_only_output_refuses_case_alias_of_checkout(self):
+        checkout = self.base / 'Checkout'
+        checkout.mkdir()
+        alias = self.base / 'CHECKOUT'
+        if not alias.exists() or not alias.samefile(checkout):
+            self.skipTest('requires case-insensitive filesystem')
+        self.refused('--route', 'standard', '--review', '--cd', str(checkout), '-o', str(alias / 'new.txt'))
 
     def test_spec_review_live_dispatch_sets_reviewing(self):
         result = self.run_wrapper('--route', 'complex', '--spec-review', dry=False)
@@ -371,7 +490,7 @@ class RoutingTests(unittest.TestCase):
             self.handoff.write_bytes(fixture.replace('\n', newline).encode('utf-8'))
             for extra in ([], ['--risk', 'high', '--review', '--deep-review', '--spec-review',
                               '--read-only', '--skip-spec-review', '', '--escalation-level', '2',
-                              '--escalation-reason', '', '--agy-approved']):
+                              '--escalation-reason', '', '--agy-approved', '--structured-verdict', '-o', '   ']):
                 result = self.run_wrapper('--route', 'small', '--spec-hash', *extra, prompt='-', dry=False)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout, expected + '\n')
