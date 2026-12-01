@@ -39,10 +39,9 @@ class RoutingTests(unittest.TestCase):
         self.home = self.base / 'catalog'
         self.home.mkdir()
         self.cache = {'fetched_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                      'models': [{'slug': name, 'visibility': 'list',
-                                  'supported_reasoning_levels': [{'effort': v} for v in efforts]}
-                                 for name, efforts in [('gpt-6.2-sol', ['low', 'medium', 'high']),
-                                                       ('gpt-6.2-astra', ['low', 'medium', 'high'])]]}
+                      'models': [{'slug': 'gpt-6.2-sol', 'visibility': 'list',
+                                  'supported_reasoning_levels': [{'effort': effort} for effort in
+                                                                 ('low', 'medium', 'high', 'xhigh', 'max')]}]}
         self.write_cache()
         self.spec = '## Goal\nBuild the thing.\n\n## Acceptance Criteria\n- It works.\n'
         self.digest = hashlib.sha256(self.spec.encode()).hexdigest()
@@ -67,7 +66,7 @@ class RoutingTests(unittest.TestCase):
         if dry:
             command.append('--dry-run')
         command += list(flags) + ['--', prompt]
-        return subprocess.run(command, input=stdin, capture_output=True, text=True, encoding='utf-8', env=env or self.env, cwd=self.base)
+        return subprocess.run(command, input=stdin, capture_output=True, text=True, encoding='utf-8', env=env or self.env, cwd=self.base, timeout=10)
 
     def result(self, *flags, **kwargs):
         r = self.run_wrapper(*flags, **kwargs)
@@ -82,10 +81,10 @@ class RoutingTests(unittest.TestCase):
 
     def test_complete_start_and_escalation_matrix(self):
         small = [('gpt-6.2-sol', 'low'), ('gpt-6.2-sol', 'medium'), ('gpt-6.2-sol', 'high')]
-        standard = [('gpt-6.2-sol', 'medium'), ('gpt-6.2-sol', 'high'), ('gpt-6.2-astra', 'low')]
-        complex_route = [('gpt-6.2-astra', 'low'), ('gpt-6.2-astra', 'medium'), ('gpt-6.2-astra', 'high')]
+        standard = [('gpt-6.2-sol', 'medium'), ('gpt-6.2-sol', 'high'), ('gpt-6.2-sol', 'xhigh')]
+        complex_route = [('gpt-6.2-sol', 'high'), ('gpt-6.2-sol', 'xhigh'), ('gpt-6.2-sol', 'max')]
         review = [('gpt-6.2-sol', 'low'), ('gpt-6.2-sol', 'medium'), ('gpt-6.2-sol', 'high')]
-        deep = [('gpt-6.2-astra', 'low'), ('gpt-6.2-astra', 'medium'), ('gpt-6.2-astra', 'high')]
+        deep = [('gpt-6.2-sol', 'medium'), ('gpt-6.2-sol', 'high'), ('gpt-6.2-sol', 'xhigh')]
         cases = [
             ('small', [], 'implementation', 'small', small),
             ('standard', [], 'implementation', 'standard', standard),
@@ -147,7 +146,7 @@ class RoutingTests(unittest.TestCase):
 
     def test_spec_review_routes_escalation_isolation_and_protocol(self):
         standard = [('gpt-6.2-sol', 'low'), ('gpt-6.2-sol', 'medium'), ('gpt-6.2-sol', 'high')]
-        deep = [('gpt-6.2-astra', 'low'), ('gpt-6.2-astra', 'medium'), ('gpt-6.2-astra', 'high')]
+        deep = [('gpt-6.2-sol', 'medium'), ('gpt-6.2-sol', 'high'), ('gpt-6.2-sol', 'xhigh')]
         cases = [
             ('small', [], 'standard', standard),
             ('standard', [], 'standard', standard),
@@ -470,6 +469,102 @@ class RoutingTests(unittest.TestCase):
         self.write_cache()
         self.assertIn('unavailable', self.refused('--route', 'complex', '--skip-spec-review', 'reason'))
 
+    def ready_verdict(self):
+        return dict(verdict='READY', canonical_spec_sha256=self.digest, comprehension_paraphrase='',
+                    architectural_fit='', adversarial_critic='', blockers=[], linked_specs=[], coverage_limits='')
+
+    def test_verify_verdict_from_caller_cwd_and_ordered_raw_link_hashes(self):
+        checkout = self.base / 'checkout'
+        checkout.mkdir()
+        shutil.copy2(self.handoff, checkout / self.handoff.name)
+        before = self.handoff.read_bytes()
+        data = self.ready_verdict()
+        passed = f'- Spec review: Passed (Spec SHA-256: {self.digest})\n'
+        lines = []
+        for name in (None, 'second.md', 'first.md'):
+            if name:
+                raw = name.encode() + b'\r\n'
+                (checkout / name).write_bytes(raw)
+                digest = hashlib.sha256(raw).hexdigest()
+                data['linked_specs'].append({'path': name, 'sha256': digest})
+                lines.append(f'- Linked spec: {name} (SHA-256: {digest})\n')
+            (self.base / 'verdict.json').write_text(json.dumps(data))
+            r = self.run_wrapper('--route', 'complex', '--cd', str(checkout), '--verify-verdict', 'verdict.json')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stdout, passed + ''.join(lines))
+            self.assertEqual((checkout / self.handoff.name).read_bytes(), before)
+
+    def test_verify_verdict_validates_structure_before_semantics(self):
+        blocker = dict(title='', location='', failure_scenario='', minimal_remedy='')
+        data = self.ready_verdict()
+        malformed_records = [
+            dict(extra=True), dict(verdict=False), dict(verdict='ready'),
+            dict(canonical_spec_sha256=self.digest + '\n'), dict(canonical_spec_sha256=123),
+            *(dict.fromkeys([key], None) for key in ('comprehension_paraphrase', 'architectural_fit',
+                                                      'adversarial_critic', 'coverage_limits')),
+            dict(blockers=None), dict(blockers=['bad']), dict(blockers=[dict(blocker, title=1)]),
+            dict(blockers=[dict(blocker, extra='')]), dict(blockers=[{}]),
+            dict(linked_specs={}), dict(linked_specs=[{}]), dict(linked_specs=[dict(path='', sha256=self.digest)]),
+            dict(linked_specs=[dict(path='a\nb', sha256=self.digest)]),
+            dict(linked_specs=[dict(path='a', sha256=self.digest + '\n')]),
+        ]
+        path = self.base / 'review.json'
+        args = ['--route', 'small', '--verify-verdict', str(path)]
+        for changes in malformed_records:
+            with self.subTest(changes=changes):
+                path.write_text(json.dumps(dict(data, verdict='NOT_READY') | changes))
+                self.assertNotIn('blocker(s)', self.refused(*args))
+        path.write_text(json.dumps({key: value for key, value in data.items() if key != 'coverage_limits'}))
+        self.refused(*args)
+        for changes, expected in [(dict(verdict='NOT_READY', blockers=[blocker]), '1 blocker'),
+                                  (dict(blockers=[blocker]), 'unresolved blockers'),
+                                  (dict(canonical_spec_sha256='0' * 64), self.digest)]:
+            path.write_text(json.dumps(data | changes))
+            self.assertIn(expected, self.refused(*args))
+
+    def test_verify_verdict_refuses_bad_linked_targets(self):
+        data = self.ready_verdict()
+        checkout = self.base / 'repo'
+        checkout.mkdir()
+        shutil.copy2(self.handoff, checkout / self.handoff.name)
+        raw = b'bytes'
+        digest = hashlib.sha256(raw).hexdigest()
+        (self.base / 'outside').write_bytes(raw)
+        (checkout / 'inside').write_bytes(raw)
+        names = ['../outside', str(self.base / 'outside'), 'missing', '.', 'inside', 'C:relative']
+        if os.name != 'nt':
+            (checkout / 'C:relative').write_bytes(raw)
+            (checkout / 'escape').symlink_to(self.base / 'outside')
+            names.append('escape')
+        for name in names:
+            with self.subTest(name=name):
+                data['linked_specs'] = [dict(path=name, sha256=('0' * 64 if name == 'inside' else digest))]
+                (self.base / 'review.json').write_text(json.dumps(data))
+                self.refused('--route', 'small', '--cd', str(checkout), '--verify-verdict', 'review.json')
+
+    def test_verify_verdict_file_failures_and_flag_conflict(self):
+        args = ['--route', 'small', '--verify-verdict']
+        for value in ('', '   ', 'missing.json', '.'):
+            self.refused(*args, value)
+        for value in ('', 'review.json'):
+            self.assertIn('mutually exclusive', self.refused(*args, value, '--spec-hash'))
+        path = self.base / 'review.json'
+        for raw in (b'', b'{', b'\xff', b' ' * (1024 * 1024 + 1),
+                    b'[' * 2000 + b']' * 2000, b'[]', b'null'):
+            path.write_bytes(raw)
+            self.refused(*args, str(path))
+        for value in ('NaN', 'Infinity', '-Infinity'):
+            path.write_text('{"value":' + value + '}')
+            self.assertIn(value, self.refused(*args, str(path)))
+        if os.name == 'posix':
+            os.mkfifo(self.base / 'pipe')
+            self.refused(*args, 'pipe')
+            (self.base / 'loop').symlink_to('loop')
+            self.refused(*args, 'loop')
+            path.chmod(0)
+            if not os.access(path, os.R_OK):
+                self.refused(*args, str(path))
+
     def test_spec_hash_fixed_unicode_whitespace_fixture_and_precedence(self):
         fixture = ('Preamble\n## Acceptance Criteria\n- Café passes.  \n \n'
                    '## Ignored\nnot hashed\n## Goal  \nBuild café.\n  interior space  \nNext line  \n\n')
@@ -486,6 +581,9 @@ class RoutingTests(unittest.TestCase):
         with (self.package / 'governance.py').open('a') as stream:
             stream.write('\ndef run(*args):\n raise RuntimeError("must not launch")\n'
                          'def capacity(*args):\n raise RuntimeError("must not lock")\n')
+        data = self.ready_verdict()
+        data['canonical_spec_sha256'] = expected
+        (self.base / 'review.json').write_text(json.dumps(data))
         for newline in ('\n', '\r\n', '\r'):
             self.handoff.write_bytes(fixture.replace('\n', newline).encode('utf-8'))
             for extra in ([], ['--risk', 'high', '--review', '--deep-review', '--spec-review',
@@ -495,6 +593,10 @@ class RoutingTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout, expected + '\n')
                 self.assertEqual(result.stderr, '')
+                result = self.run_wrapper('--route', 'small', '--verify-verdict', 'review.json', *extra,
+                                          prompt='-', dry=False)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, f'- Spec review: Passed (Spec SHA-256: {expected})\n')
         self.assertIn('obsolete', self.refused('--route', 'small', '--spec-hash', '--workers', '2'))
 
     def test_unreadable_oversize_and_invalid_utf8_handoffs_fail_closed(self):

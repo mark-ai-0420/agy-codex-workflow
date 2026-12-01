@@ -10,10 +10,10 @@ Use `python3 <workflow-checkout>/codex-routing/agy-codex` on POSIX or `python <w
 | Operation/profile | Level 0 | Level 1 | Level 2 |
 | --- | --- | --- | --- |
 | Implementation: small | gpt-6.2-sol / low | gpt-6.2-sol / medium | gpt-6.2-sol / high |
-| Implementation: standard | gpt-6.2-sol / medium | gpt-6.2-sol / high | gpt-6.2-astra / low |
-| Implementation: complex (including high risk) | gpt-6.2-astra / low | gpt-6.2-astra / medium | gpt-6.2-astra / high |
+| Implementation: standard | gpt-6.2-sol / medium | gpt-6.2-sol / high | gpt-6.2-sol / xhigh |
+| Implementation: complex (including high risk) | gpt-6.2-sol / high | gpt-6.2-sol / xhigh | gpt-6.2-sol / max |
 | Independent review / spec_review: standard | gpt-6.2-sol / low | gpt-6.2-sol / medium | gpt-6.2-sol / high |
-| Independent review / spec_review: high_risk or deep | gpt-6.2-astra / low | gpt-6.2-astra / medium | gpt-6.2-astra / high |
+| Independent review / spec_review: high_risk or deep | gpt-6.2-sol / medium | gpt-6.2-sol / high | gpt-6.2-sol / xhigh |
 
 `small` remains bounded, no architecture/security/migrations/broad refactor. `standard` covers ordinary scoped features and debugging. Known architectural, security, migration, concurrency and sensitive-contract work starts `complex`; high-risk work also needs recorded AGY scope approval. Choose actual risk, not file count or prompt keywords.
 
@@ -35,7 +35,7 @@ agy-codex --route complex --risk high --agy-approved --cd /absolute/repository -
 agy-codex --route complex --risk high --deep-review --cd /absolute/repository --dry-run 'High-risk review scope and raw evidence'
 ```
 
-Use the installed absolute wrapper path above if `agy-codex` is not on PATH. A single `-` prompt reads stdin. Task text and escalation reason remain literal arguments; do not interpolate them into shell commands. `--allow-non-git` explicitly permits configuration work outside Git without changing the sandbox. `--read-only` alone is analysis using the implementation profile, not independent review. Standard review starts GPT-6.2 Sol low even for complex implementation. `--deep-review` requires complex and selects the high-risk review profile at GPT-6.2 Astra low. High-risk review requires `--deep-review`.
+Use the installed absolute wrapper path above if `agy-codex` is not on PATH. A single `-` prompt reads stdin. Task text and escalation reason remain literal arguments; do not interpolate them into shell commands. `--allow-non-git` explicitly permits configuration work outside Git without changing the sandbox. `--read-only` alone is analysis using the implementation profile, not independent review. Standard review starts GPT-6.2 Sol low even for complex implementation. `--deep-review` requires complex and selects the high-risk review profile at GPT-6.2 Sol medium. High-risk review requires `--deep-review`.
 
 During Elephant brainstorm/draft, AGY probes assumptions and writes a self-contained handoff/linked specification without substantive application code. Before implementation, `--spec-review` is mandatory for complex/high-risk/cross-module specifications, optional for bounded standard work and skipped for trivial edits. It is mutually exclusive with `--review` and `--read-only`; it may combine with `--deep-review` (required for high risk, still complex-only). Operation `spec_review` uses the `review.standard` escalation chain, or `review.high_risk` for deep/high risk, independent of implementation route. It enforces `--ephemeral`, read-only sandbox, `agents.enabled=false` and `features.multi_agent_v2=false`.
 
@@ -43,13 +43,21 @@ Pass only neutral requirements, handoff/linked specs and repository access, neve
 
 With `--spec-review --structured-verdict`, the wrapper attaches its sibling `spec-review-schema.json` to `codex exec --output-schema`. The reviewer returns one JSON object containing the four Goldfish parts and any linked-spec paths and raw-byte hashes. Before recording the passed line, AGY verifies that `verdict` is `READY` and `canonical_spec_sha256` matches the current canonical handoff hash. Ordinary spec review keeps its free-text format.
 
+Verify a saved structured verdict offline before recording it in the handoff.
+
+```sh
+agy-codex --route complex --cd /absolute/repository --verify-verdict ./verdict.json -
+```
+
+`--verify-verdict FILE` resolves FILE from the caller’s working directory and reads at most 1 MiB of UTF-8 JSON from a regular file. It checks the full schema, requires READY with zero blockers, recomputes the live spec hash and verifies each linked file. Success prints the exact handoff lines in linked-spec order. Refusal exits 2. Both offline modes keep the required route, checkout and prompt arguments and skip stdin, catalogs, Codex and lock acquisition. They are mutually exclusive.
+
 Use `-o FILE` or `--output-last-message FILE` on any launch to save the final response. Relative paths resolve from the caller's working directory, even with `--cd`. Blank values and directory destinations are rejected. Analysis and review require an output path outside the canonical checkout. At launch the wrapper resolves symlinks and checks existing ancestors for checkout identity, including filesystem case aliases. This cooperative check assumes a stable caller-controlled path and cannot protect against hard links or concurrent path replacement. Dry-run reports `structured_verdict`, `output_schema` and `output_last_message` without writing the output file.
 
 ### Enforced spec admission and reproducible identity
 
 Implementation with `--route complex` or `--risk high` requires a passed spec gate in both dry-run and live mode. Small/standard implementation at standard risk, analysis, review and spec-review are not gated; spec-review must still hash the handoff successfully. The handoff is always `.agent-handoff.md` at the checkout root returned by `governance.checkout_lock`: Git subdirectory launches use the Git root even with `--allow-non-git`; only a permitted non-Git fallback uses the resolved target directory. Reads are capped at 1 MiB and require strict UTF-8.
 
-`--spec-hash` prints only the canonical hash and a newline. After parsing and the obsolete `--workers` refusal, it ignores every other option except `--cd` and `--allow-non-git`; argparse still requires route and prompt placeholders. It never reads stdin, loads routes/model catalogs, locates Codex or acquires a checkout lock. `--spec-review` embeds that same canonical hash in the prompt and prints it to stderr; the reviewer must echo it in the READY/NOT_READY verdict.
+`--spec-hash` prints only the canonical hash and a newline. After parsing and the obsolete `--workers` refusal, it ignores other launch options except `--cd` and `--allow-non-git` and refuses combination with `--verify-verdict`; argparse still requires route and prompt placeholders. It never reads stdin, loads routes/model catalogs, locates Codex or acquires a checkout lock. `--spec-review` embeds that same canonical hash in the prompt and prints it to stderr; the reviewer must echo it in the READY/NOT_READY verdict.
 
 Canonicalization normalizes CRLF and lone CR to LF, then splits at lines matching `^## (.+?)\s*$` with trimmed titles. Exactly one `Goal` and one `Acceptance Criteria` section are required. Take each block including its heading in file order, strip trailing whitespace from the whole block, join with `"\n\n"`, append `"\n"`, encode UTF-8 and compute lowercase SHA-256. Fenced headings still split sections; this is a parser limit. All other sections, including Owned Files and linked-spec inventory, are outside the hash.
 

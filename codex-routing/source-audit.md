@@ -95,3 +95,7 @@ Both updated skills come from the staged DietrichGebert/ponytail commit `ebd8654
 The local wrapper maps `--spec-review --structured-verdict` to a schema-constrained JSON verdict and `-o / --output-last-message` to a caller-selected final-response file. Read-only launches check the resolved destination and existing ancestor identities against the checkout at launch. This cooperative boundary assumes a stable caller-controlled destination and cannot guard against hard links or concurrent path changes.
 
 The pipeline borrows TracerKit’s thin, independently testable vertical slices for drafting and OpenSpec’s living-spec update at handoff closure. Both patterns fit the existing handoff and planning documents. Adding github/spec-kit or BMAD-METHOD would duplicate that planning workflow. Caveman’s proxy and hook layers would add runtime and host integration for a writing style already provided by the packaged skill.
+
+## 2026-12-01 portable workflow update
+
+Added offline structured spec-review verification with `--verify-verdict FILE` and shared linked-spec validation. The new stdlib sync_host.py checks manifest integrity, renders host instructions, links skills and updates the plugin payload with structured backups. Option B uses gpt-6.2-sol for all implementation and review levels, with effort selected by profile. Compressed shared/AGENTS.md to reduce always-loaded instructions while retaining the governance gates and directing readers to the packaged skills for procedures.

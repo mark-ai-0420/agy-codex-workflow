@@ -25,22 +25,22 @@
         "reasoning_effort": "high"
       },
       {
-        "model": "gpt-6.2-astra",
-        "reasoning_effort": "low"
+        "model": "gpt-6.2-sol",
+        "reasoning_effort": "xhigh"
       }
     ],
     "complex": [
       {
-        "model": "gpt-6.2-astra",
-        "reasoning_effort": "low"
-      },
-      {
-        "model": "gpt-6.2-astra",
-        "reasoning_effort": "medium"
-      },
-      {
-        "model": "gpt-6.2-astra",
+        "model": "gpt-6.2-sol",
         "reasoning_effort": "high"
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "reasoning_effort": "xhigh"
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "reasoning_effort": "max"
       }
     ]
   },
@@ -61,16 +61,16 @@
     ],
     "high_risk": [
       {
-        "model": "gpt-6.2-astra",
-        "reasoning_effort": "low"
-      },
-      {
-        "model": "gpt-6.2-astra",
+        "model": "gpt-6.2-sol",
         "reasoning_effort": "medium"
       },
       {
-        "model": "gpt-6.2-astra",
+        "model": "gpt-6.2-sol",
         "reasoning_effort": "high"
+      },
+      {
+        "model": "gpt-6.2-sol",
+        "reasoning_effort": "xhigh"
       }
     ]
   }

@@ -19,3 +19,19 @@ Do not synchronize credentials, auth files, full app configuration, caches, sess
 5. Run `python3 -m unittest discover -s codex-routing/tests -v`. Windows-specific cases should skip on macOS; POSIX cases must run. Validate model routing with the signed-in Mac catalog, then run a bounded disposable task and one fresh independent review. Verify same-checkout exclusion and separate-worktree concurrency locally before accepting that host's installation.
 
 Only portable source is synchronized. Each host keeps its own installation evidence, current skill-link targets, account login and locks. Mac execution is not established by the Windows test results. On POSIX, surviving descendants may retain inherited admission; do not delete locks or kill unrelated processes to work around a busy checkout.
+
+## Verify and sync a managed installation
+
+From the checkout, inspect drift and preview the exact updates. On Windows use native Python 3.11+ and substitute `python` for `python3`.
+
+```sh
+python3 codex-routing/sync_host.py verify
+python3 codex-routing/sync_host.py dry-run
+python3 codex-routing/sync_host.py apply
+```
+
+Run `apply` only after reviewing the plan and approving replacement of managed instruction files. It renders the complete shared rules into the AGENTS.md backing file. If host-only rules must be merged, use the manual procedure above. Verify again after applying.
+
+All modes check MANIFEST.json and preflight the destinations. Override the checkout or host locations with `--repo`, `--agents-dest`, `--codex-skills-dir`, `--plugin-dest` and `--backup-dir` after the subcommand. Defaults target this checkout, ~/.codex/AGENTS.md, ~/.codex/skills, ~/.gemini/config/plugins/agy-codex-routing and the backups directory beside the resolved instruction file. The sync preserves the instruction symlink chain, links packaged skills and updates the portable plugin payload additively. Pass `--create-plugin-dest` consistently across modes to include an absent plugin installation.
+
+Verify exits 0 when clean, 1 for drift and 2 for fatal errors. Dry-run and apply exit 0 on success and 2 on refusal. Existing files whose bytes change are backed up under a timestamped directory with separate agents/ and plugin/ paths. A clean run or execute-bit repair needs no backup.
