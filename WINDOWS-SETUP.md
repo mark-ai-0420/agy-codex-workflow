@@ -14,7 +14,7 @@ Clone the private repository into a stable user-owned directory: `git clone http
 
 ## 3. Integrate without overwriting configuration
 
-Read shared/AGENTS.md and the five codex-routing/skills/*/SKILL.md files. Check current host discovery and plugin requirements. Prepare a diff against each existing destination instruction/configuration file. Ask before overwriting important instruction/configuration files and create recoverable backups after approval. Preserve generated blocks, unrelated settings, sandbox permissions and credentials.
+Read `shared/AGENTS.md` and the packaged `codex-routing/skills/*/SKILL.md` files. Check current host discovery and plugin requirements. Prepare a diff against each existing destination instruction/configuration file. Ask before overwriting important instruction/configuration files and create recoverable backups after approval. Preserve generated blocks, unrelated settings, sandbox permissions and credentials.
 
 For a local installed policy copy, resolve `<workflow-checkout>` to the actual absolute native checkout or versioned installation path. Configure host-supported skill links/copies; keep the canonical repository layout intact for relative skill references. Do not blindly copy all of ~/.codex or ~/.gemini. If AGY requires a separate plugin copy, copy the complete codex-routing tree and record the source version. Prevent stale plugin copies on updates.
 

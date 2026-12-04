@@ -3,7 +3,7 @@
 Portable source package of the architect/implementation/review workflow for macOS, Linux and native Windows. The private source of truth is [mark-ai-0420/agy-codex-workflow](https://github.com/mark-ai-0420/agy-codex-workflow).
 
 - `shared/AGENTS.md`: shared policy source; preserve project-specific rules.
-- `codex-routing/`: routing wrapper, per-checkout ownership controls, native Windows process containment, routes, five skills, licenses and historical source audit.
+- `codex-routing/`: routing wrapper, per-checkout ownership controls, native Windows process containment, routes, packaged skills, licenses and historical source audit.
 - `WINDOWS-SETUP.md`: installation and acceptance checklist.
 - `WINDOWS-CODEX-PROMPT.md`: task to give Codex on the Windows laptop.
 - `SYNC.md`: update and cross-computer ownership procedure.
@@ -17,6 +17,6 @@ No credentials, full app configuration, session history, caches, lock files or m
 
 Read WINDOWS-SETUP.md before installation. Keep the repository at a stable path. The shared policy uses `<workflow-checkout>` as an installation placeholder; resolve it in the local installed copy. The copied routing skill also uses this placeholder in example commands.
 
-The source audit describes the original Mac installation and its symlinks; those paths and discovery behavior are historical evidence, not Windows instructions. Only shared policy and the five pipeline skills are included; unrelated UI skills/plugins remain separately managed.
+The source audit describes the original Mac installation and its symlinks; those paths and discovery behavior are historical evidence, not Windows instructions. The workflow skills live under `codex-routing/skills/`. Unrelated UI skills and plugins are managed separately.
 
 Clone the private repository on each computer and use [SYNC.md](SYNC.md) for updates, including the MacBook installation steps. Windows regression and live CLI checks passed on the development host; each other computer still needs its own validation. POSIX descendant-cleanup behavior is unchanged and must not be treated as Windows-style full-tree drain.

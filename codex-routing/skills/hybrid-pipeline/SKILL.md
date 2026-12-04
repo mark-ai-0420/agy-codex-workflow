@@ -13,6 +13,12 @@ AGY writes a concise specification for substantive work and assigns one writer p
 
 When no project handoff convention exists, use `.agent-handoff.md` with these headings: Goal, Repository and Branch, Owned Files, Acceptance Criteria, Changed Files, Verification Results, Remaining Work. Under Owned Files record the current owner and handoff status. Record risk and route, exact checks and outcomes, diff identity, reviewer status, and remaining approvals under the appropriate headings. Keep credentials and personal data out.
 
+- Map an incoming `AGY Fix / Feature Intake` block or Akiko Preview QA PR comment into the existing `.agent-handoff.md`.
+- Record `Observed Behavior & Evidence` and `Suggested Minimal Scope` under `## Goal`.
+- Record `Expected Behavior / Acceptance Criterion` under `## Acceptance Criteria` as a verifiable outcome.
+- Record `Repo & Target` under `## Repository and Branch`.
+- Redact secrets and PII before copying evidence. Preserve a single `## Goal` and `## Acceptance Criteria` block for `--spec-review` canonical hashing.
+
 ## Elephant brainstorm and draft; pre-code Goldfish gate
 
 During ideation and specification drafting, AGY is the deep-context Elephant: probe assumptions, user journeys, operational limits, failure cases and trade-offs before choosing an approach. Write no substantive application code in this phase. Produce a self-contained specification in the existing handoff and linked `ARCHITECTURE.md` / `PRD.md` where applicable; record decisions, boundaries, invariants, owned files and observable acceptance criteria instead of relying on conversation memory. Keep the existing planning system. For multi-layer features, prefer thin vertical slices spanning schema → service → API → UI → tests as applicable. Give each slice an outcome that can be tested end to end.
