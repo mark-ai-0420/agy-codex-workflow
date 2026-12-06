@@ -1,7 +1,9 @@
 # AGY–Codex workflow toolkit
 
-Portable source package of the architect/implementation/review workflow for macOS, Linux and native Windows. The private source of truth is [mark-ai-0420/agy-codex-workflow](https://github.com/mark-ai-0420/agy-codex-workflow).
+Portable source package of the architect/implementation/review workflow for cloud sessions, macOS, Linux and native Windows. The public source of truth is [mark-ai-0420/agy-codex-workflow](https://github.com/mark-ai-0420/agy-codex-workflow).
 
+- [AGENTS.md](AGENTS.md) contains pilot-repository instructions and verification commands.
+- [Option A remote workflow](cloud/remote-workflow/SKILL.md) covers AGY Remote and Codex Cloud. Its folder lives outside `codex-routing/skills/` and is excluded from local skill installation by `sync_host.py`.
 - `shared/AGENTS.md`: shared policy source; preserve project-specific rules.
 - `codex-routing/`: routing wrapper, per-checkout ownership controls, native Windows process containment, routes, packaged skills, licenses and historical source audit.
 - `WINDOWS-SETUP.md`: installation and acceptance checklist.
@@ -19,4 +21,4 @@ Read WINDOWS-SETUP.md before installation. Keep the repository at a stable path.
 
 The source audit describes the original Mac installation and its symlinks; those paths and discovery behavior are historical evidence, not Windows instructions. The workflow skills live under `codex-routing/skills/`. Unrelated UI skills and plugins are managed separately.
 
-Clone the private repository on each computer and use [SYNC.md](SYNC.md) for updates, including the MacBook installation steps. Windows regression and live CLI checks passed on the development host; each other computer still needs its own validation. POSIX descendant-cleanup behavior is unchanged and must not be treated as Windows-style full-tree drain.
+Clone the repository on each computer used for local work. [SYNC.md](SYNC.md) covers updates, the MacBook installation steps, and ownership transfer between cloud and local sessions. Windows regression and live CLI checks passed on the development host; each other computer still needs its own validation. POSIX descendant-cleanup behavior is unchanged and must not be treated as Windows-style full-tree drain.

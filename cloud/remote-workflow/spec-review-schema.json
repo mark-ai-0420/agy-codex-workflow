@@ -1,0 +1,86 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "READY",
+        "NOT_READY"
+      ]
+    },
+    "canonical_spec_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "comprehension_paraphrase": {
+      "type": "string"
+    },
+    "architectural_fit": {
+      "type": "string"
+    },
+    "adversarial_critic": {
+      "type": "string"
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "failure_scenario": {
+            "type": "string"
+          },
+          "minimal_remedy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "location",
+          "failure_scenario",
+          "minimal_remedy"
+        ]
+      }
+    },
+    "linked_specs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "path",
+          "sha256"
+        ]
+      }
+    },
+    "coverage_limits": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "verdict",
+    "canonical_spec_sha256",
+    "comprehension_paraphrase",
+    "architectural_fit",
+    "adversarial_critic",
+    "blockers",
+    "linked_specs",
+    "coverage_limits"
+  ]
+}

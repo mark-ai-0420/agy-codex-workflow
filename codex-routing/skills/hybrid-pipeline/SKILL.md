@@ -13,11 +13,12 @@ AGY writes a concise specification for substantive work and assigns one writer p
 
 When no project handoff convention exists, use `.agent-handoff.md` with these headings: Goal, Repository and Branch, Owned Files, Acceptance Criteria, Changed Files, Verification Results, Remaining Work. Under Owned Files record the current owner and handoff status. Record risk and route, exact checks and outcomes, diff identity, reviewer status, and remaining approvals under the appropriate headings. Keep credentials and personal data out.
 
-- Map an incoming `AGY Fix / Feature Intake` block or Akiko Preview QA PR comment into the existing `.agent-handoff.md`.
+- Map an incoming `AGY Fix / Feature Intake` block or Akiko Preview QA PR comment into the existing `.agent-handoff.md` for local work or the canonical GitHub Issue for Option A. Use the same seven headings above, in order, in the Issue body. Record ownership and verification updates in Issue comments.
 - Record `Observed Behavior & Evidence` and `Suggested Minimal Scope` under `## Goal`.
 - Record `Expected Behavior / Acceptance Criterion` under `## Acceptance Criteria` as a verifiable outcome.
 - Record `Repo & Target` under `## Repository and Branch`.
-- Redact secrets and PII before copying evidence. Preserve a single `## Goal` and `## Acceptance Criteria` block for `--spec-review` canonical hashing.
+- On public repos, keep sensitive security evidence, exposed endpoints and PII in private chat. Sanitize the summary, acceptance criterion and metadata in Issue bodies and updates, PR descriptions and review/QA comments. Preserve a single `## Goal` and `## Acceptance Criteria` block for canonical hashing.
+- For Option A, follow `cloud/remote-workflow/SKILL.md` in the workflow toolkit. Before review, freeze the Issue Markdown, pin the checkout base SHA and list required linked paths in the hashed Goal or Acceptance Criteria. Pass the frozen inventory to both offline checks. For a local wrapper launch, materialize the reviewed revision in the selected checkout and carry the exact reviewed Goal and Acceptance Criteria into its root `.agent-handoff.md` with the verified receipt and inventory. Before any edits, the builder verifies its starting `HEAD`, canonical hash and every frozen regular non-symlink linked path and raw-byte digest. Stop and request re-review on drift.
 
 ## Elephant brainstorm and draft; pre-code Goldfish gate
 

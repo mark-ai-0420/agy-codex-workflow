@@ -1,6 +1,6 @@
 # Updates and work across computers
 
-The authoritative private repository is [mark-ai-0420/agy-codex-workflow](https://github.com/mark-ai-0420/agy-codex-workflow). Each computer has its own checkout, login, configuration, locks and installation record. Git syncs files; it does not sync agent conversation memory or active process state.
+The authoritative public repository is [mark-ai-0420/agy-codex-workflow](https://github.com/mark-ai-0420/agy-codex-workflow). Each computer has its own checkout, login, configuration, locks and installation record. Git syncs files; it does not sync agent conversation memory or active process state.
 
 Before updates, inspect `git status` and preserve local edits. With a clean checkout, `git pull --ff-only` fetches an approved upstream update without an automatic merge commit. If it fails or local edits exist, inspect and resolve ownership; never reset or force-pull. Review the diff from the previously installed revision, then apply scoped updates to host links/copies and rerun affected validation. Back up and obtain approval before replacing important existing configuration/instructions. Record the installed revision locally. Do not automatically update running workers or install on app startup.
 
@@ -9,6 +9,12 @@ Before switching laptops, stop affected writers, update the project's existing h
 Use one writer per file. Separate branches/worktrees can isolate simultaneous work but require deliberate integration. There is no custom global worker-count budget. One lead owns each checkout, using native subagent count and delegation depth. Checkout locks do not coordinate laptops or automatically cover direct app/CLI sessions. Stop all writers in the affected checkout before independent verification; unrelated projects/worktrees continue.
 
 Do not synchronize credentials, auth files, full app configuration, caches, session databases or lock directories. Reinstall separately managed third-party plugins through their supported channels. Preserve included attribution/licenses. Repository updates, commits and uploads retain human approval gates.
+
+## Transfer between cloud and local sessions
+
+Use the [Option A remote workflow](cloud/remote-workflow/SKILL.md). Stop the outgoing writer, preserve any unpushed work with an authorized checkpoint or deliberate patch transfer, and record the exact feature ref, head SHA, PR, verification evidence, remaining work and named successor in the canonical GitHub Issue. Keep sensitive evidence in private chat.
+
+In either direction, the successor starts from the recorded SHA, verifies the checkout and patch state, and continues on the existing authorized feature ref and PR. If a local wrapper builder starts from a reviewed specification, materialize the exact reviewed revision and verify `HEAD`, the canonical spec digest and the frozen linked-spec paths and raw-byte digests before editing. An existing PR keeps its recorded head ref. The human retains Option A release merges after local takeover.
 
 ## Pick up this update on the MacBook
 
