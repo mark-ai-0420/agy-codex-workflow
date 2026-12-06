@@ -2,8 +2,8 @@
 
 Portable source package of the architect/implementation/review workflow for cloud sessions, macOS, Linux and native Windows. The public source of truth is [mark-ai-0420/agy-codex-workflow](https://github.com/mark-ai-0420/agy-codex-workflow).
 
-- [AGENTS.md](AGENTS.md) contains pilot-repository instructions and verification commands.
-- [Option A remote workflow](cloud/remote-workflow/SKILL.md) covers AGY Remote and Codex Cloud. Its folder lives outside `codex-routing/skills/` and is excluded from local skill installation by `sync_host.py`.
+- [AGENTS.md](AGENTS.md) contains pilot-repository instructions, Codex PR review guidelines, and verification commands.
+- [Option A remote workflow](cloud/remote-workflow/SKILL.md) and [Engineering Dot profile](cloud/remote-workflow/DOT-PROFILE.md) cover the 3-plane cloud workflow (AGY Remote builds + Codex GitHub PR / Engineering Dot reviews + Grok Bots Preview QA/ops). The `cloud/remote-workflow/` folder lives outside `codex-routing/skills/` and is excluded from local skill installation by `sync_host.py`.
 - `shared/AGENTS.md`: shared policy source; preserve project-specific rules.
 - `codex-routing/`: routing wrapper, per-checkout ownership controls, native Windows process containment, routes, packaged skills, licenses and historical source audit.
 - `WINDOWS-SETUP.md`: installation and acceptance checklist.

@@ -55,8 +55,8 @@ Select the verified local review route:
        3. Risk-area verification results (security, privacy/wipe, statutory/business logic, regressions, maintainability).
        4. Any concrete findings with exact `file:line`, severity (`Critical`/`High`/`Medium`/`Low`), failure scenario, and minimal fix.
        5. Coverage limits (e.g., checks not re-run in read-only sandbox or live browser flows).
-2. **Codex Cloud review (alternative for Cloud Option A)**:
-   - Follow `<workflow-checkout>/cloud/remote-workflow/SKILL.md`. Start one fresh Codex Cloud review of the exact three-dot patch with the same neutral inputs and outputs. Require read-only review, zero children or publication, and the combined security, correctness and maintainability review for high risk.
+2. **Codex GitHub PR Review / Engineering Dot / Codex Cloud (Cloud Option A)**:
+   - Follow `<workflow-checkout>/cloud/remote-workflow/SKILL.md` and `DOT-PROFILE.md`. For standard Cloud Option A PRs, accept verified **Codex GitHub PR Review** (`@codex review` / Automatic review guided by `AGENTS.md` `## Review guidelines`) over the reconciled three-dot patch (`baseRefName`, `baseRefOid`, `headRefOid`). For **high-risk** Cloud PRs, require **`@codex security review` or Engineering Dot / fresh Codex Cloud deep-review parity** (combining security/data, regressions, and thermo-nuclear maintainability—standard P0/P1 auto-review alone is insufficient for high risk). Require read-only review and zero publication.
 3. **Confirmed Usage-Limit Fallback (AGY Recovery)**:
    - ONLY if Codex returns an explicit signed-in usage/credit-limit error (not transient errors, auth failures, or network issues), record the limit/reset message and immediately delegate the exact same neutral prompt to ONE fresh zero-context read-only AGY `research` subagent (`invoke_subagent` with `TypeName: "research"`). Never substitute your own self-review in the current conversation context.
 
@@ -65,7 +65,7 @@ Select the verified local review route:
 When authorized to post, confirm the verdict and scope, and match the reviewed `baseRefName`, `baseRefOid` and `headRefOid` to current PR metadata before using `gh pr comment <number> --body-file <file>` for the sanitized receipt. AGY posts the receipt for verified Codex Cloud reviews. On public repositories, keep all GitHub Issues, Issue updates, PR descriptions and review/QA comments to sanitized summaries and verifiable acceptance criteria that reveal no sensitive details. Keep exploit repros, exposed endpoints and PII in private chat. Exclude secrets, personal data and account identifiers from all receipts.
 
 - Header: `### Independent PR Review — <APPROVE | REQUEST CHANGES>`
-- Metadata includes the reviewed target branch `baseRefName`, base tip `baseRefOid`, head tip `headRefOid`, patch size (`+<additions> / -<deletions>`, `<N>` files), and reviewer route (Codex CLI deep or standard review, Codex Cloud, or AGY zero-context research fallback).
+- Metadata includes the reviewed target branch `baseRefName`, base tip `baseRefOid`, head tip `headRefOid`, patch size (`+<additions> / -<deletions>`, `<N>` files), and reviewer route (Codex CLI deep or standard review, Codex GitHub PR / Engineering Dot review, Codex Cloud, or AGY zero-context research fallback).
 - Plain-English summary, risk areas checked, check status, coverage limits, and either `No blocking findings` or sanitized actionable blockers.
 
 ## Phase 4: Executive Verdict in Chat (10-Second Decision View)

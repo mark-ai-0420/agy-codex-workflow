@@ -1,12 +1,13 @@
 {
   ".gitattributes": "1f8e624f69377b2cfc0482d32ab7541248968fb2f00141643bab3a6c23060b4f",
   ".gitignore": "f0f7811eb6fefb00b02fda68159e0532cbbebc2bd3b6c3dc462267f017dc1d94",
-  "AGENTS.md": "8dd6c4928bd408bc94c90ccdb799e4fb66d9b51c9d28cca073759225dbacef8c",
-  "README.md": "0090e09a45737714e54de16f7e8849176b7f67b96f1380cf31b04c87399e41ac",
-  "SYNC.md": "7563b30c5200797e9d62a01277554419e4cf8f68e1d46365820edd3b03dbcd48",
+  "AGENTS.md": "8b6e084c222545389347901a89416f5c7ab0c4129556d54c69af064facd9f057",
+  "README.md": "883cee8f4478995b2a52d16ef6bb370575d0c5f90a523a7dcc2c535180f50304",
+  "SYNC.md": "a184e49780554f5ffc9506859c0fa69694487ad84d49fc5ef8700967d6c16bf6",
   "WINDOWS-CODEX-PROMPT.md": "d6997c965dcfe583870b81e21c92dad9a537be6c9c15b68dd0ff888003b7550f",
   "WINDOWS-SETUP.md": "5209a974b26736474ac9b6a1ce6f2a766abb2056495158c2bf88d7abe882e8d3",
-  "cloud/remote-workflow/SKILL.md": "645ea58e88be90ffaae19cc34ba50912bd399884996729ea9e91b60fb052e341",
+  "cloud/remote-workflow/DOT-PROFILE.md": "9fc03cbf6e2fc5e8a8fea6aff8ad5df679dd1b62ff04648b7fedf127fc8f8291",
+  "cloud/remote-workflow/SKILL.md": "5b94d9a7350a9470fcf942f9c9778d15879b03fcf834b6d349391bf2dc98cb8e",
   "cloud/remote-workflow/scripts/spec_gate.py": "1f6d5a1d2cd92634a6db2ab88ae7179c841cf303c32f72c71aec57f5f67ae396",
   "cloud/remote-workflow/spec-review-schema.json": "a7420b290560ab89000e31a4454095c00e48260a332550137bfc4e4b40686767",
   "codex-routing/agy-codex": "ca17097a32d519b9487fae9f0f02d90736b45f874a323970da78a40a2a4f4c11",
@@ -35,8 +36,8 @@
   "codex-routing/skills/ponytail-debt/SKILL.md": "b5ec2762f6ba8c4af9ea7173aa6c9f91b88655a25e43f9de0264f6ce8722b25f",
   "codex-routing/skills/ponytail/LICENSE": "fb1bc6909ac3ef82d5c22106e32ef682b0cff66788fa915fb9b53b15c9d2f3ab",
   "codex-routing/skills/ponytail/SKILL.md": "9badd22a32e19cb884e46dfa8d3aae82bb81dfa5484105b8b4f0262df823a509",
-  "codex-routing/skills/pr-review/SKILL.md": "612ebb7084de1092227c196dc226ce10e2bc156a9a69820e266d29331f6bf88f",
-  "codex-routing/skills/ship-it/SKILL.md": "9a8634aa4208640080989ecb2200e6cdc49f4911f900121233e31bc2d2ea6824",
+  "codex-routing/skills/pr-review/SKILL.md": "93178ddbfec9d89f2dd44232cc2be13ddbe329226577ae15507dd7e1caf40408",
+  "codex-routing/skills/ship-it/SKILL.md": "bf9d429904f63418c60028e26a249025a4e56e8fcdda9d46532a387c4d7db902",
   "codex-routing/skills/thermo-nuclear-code-quality-review/LICENSE": "5b1faca8cef6b7433b49c812c5e9e04bb1eb73b67171d67729983e0b46b9bb78",
   "codex-routing/skills/thermo-nuclear-code-quality-review/SKILL.md": "35f68c89a24f690eaba7f77c637d3b7dc1cb0fc7bf17670606ffd83f074fa626",
   "codex-routing/source-audit.md": "cf2decc31ec443ccb30e91c35d47cfb53808d7aaa71c3b0c7f35d8171f5b8b23",
@@ -48,5 +49,5 @@
   "codex-routing/tests/test_scaffold_context.py": "5cece856772ee11c19142f5833cb6b946c57db5d4286b6d9a8ba63c8453ecd79",
   "codex-routing/tests/test_sync_host.py": "b569d50105cd433c361e0fcb220452a42a5fac9e1731d1009ccad4ec51720b95",
   "codex-routing/tests/test_windows.py": "3aa40ea0988c63f284425092cd1908c392eb43ffda22884fd219735c22a6c966",
-  "shared/AGENTS.md": "43effa83d734aa9d4248ac804fb69088d3344b104e4643786f6aa46cb55b665f"
+  "shared/AGENTS.md": "217c83bed8ccf10af44856caec0b8e334ce27558e8fe1e94bf684af38f63363b"
 }
