@@ -12,7 +12,7 @@ Do not synchronize credentials, auth files, full app configuration, caches, sess
 
 ## Transfer between cloud and local sessions
 
-Use the [Option A remote workflow](cloud/remote-workflow/SKILL.md). Stop the outgoing writer, preserve any unpushed work with an authorized checkpoint or deliberate patch transfer, and record the exact feature ref, head SHA, PR, verification evidence, remaining work and named successor in the canonical GitHub Issue. Keep sensitive evidence in private chat.
+Use the [Option A remote workflow](cloud/remote-workflow/SKILL.md) and [Engineering Dot profile](cloud/remote-workflow/DOT-PROFILE.md). Local (`agy-codex` CLI delegation) and remote (AGY Remote building + Codex GitHub PR / Engineering Dot reviewing) sessions share the same canonical GitHub Issue, feature branch, and single PR so work moves continuously between laptop and phone with the same quality gates. Stop the outgoing writer, preserve any unpushed work with an authorized checkpoint or deliberate patch transfer, and record the exact feature ref, head SHA, PR, verification evidence, remaining work and named successor in the canonical GitHub Issue. Keep sensitive evidence in private chat.
 
 In either direction, the successor starts from the recorded SHA, verifies the checkout and patch state, and continues on the existing authorized feature ref and PR. If a local wrapper builder starts from a reviewed specification, materialize the exact reviewed revision and verify `HEAD`, the canonical spec digest and the frozen linked-spec paths and raw-byte digests before editing. An existing PR keeps its recorded head ref. The human retains Option A release merges after local takeover.
 

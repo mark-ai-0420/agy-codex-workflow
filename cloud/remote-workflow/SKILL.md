@@ -1,14 +1,15 @@
 ---
 name: remote-workflow
-description: Run Option A with AGY Remote and Codex Cloud using GitHub Issue handoffs, offline spec checks, and human-controlled releases.
+description: Run Option A with AGY Remote building and Codex GitHub PR / Engineering Dot reviewing via GitHub Issue handoffs, offline spec checks, and human-controlled releases.
 ---
 
 # Option A cloud workflow
 
 ## Ownership and disclosure
 
-- **Plane 1 — Cloud-First Engineering Foundry.** AGY Remote owns requirements, the canonical GitHub Issue, Goldfish gate verification, build-time localhost UI checks, posting sanitized independent review receipts, and final acceptance. Codex owns implementation, mechanical checks and fresh independent review. Plane 1 owns the authorized product feature branch and its single Draft or Ready PR. Local Mac or Windows takeover is optional. The human merges releases into `main` and `staging`.
-- **Plane 2 — Armed Detective Agency (Grok Bots).** Product repositories are read-only. The sole product GitHub write exception is Akiko Yosano's single `### Akiko Preview QA (Grok Bot)` PR comment. Draft it in chat and post or update it only after explicit human `Approve`. The human posts it if the connector cannot restrict Akiko to comments. Akiko reads `### Independent PR Review` first, skips static checks already covered and owns live Vercel/Cloudflare preview QA. She runs browser checks directly against the identified deployment's immutable URL and issues `HOLD — FIX REQUIRED` if she cannot verify which deployment served the checks.
+- **Plane 1 — Build & Architect (`AGY Remote` / `AGY Local`).** In Cloud Option A (laptop off), **AGY Remote is the default builder**: it owns requirements, the canonical GitHub Issue, Goldfish gate verification, substantive implementation (including `/swarm` when warranted), tests, build-time localhost UI checks, Draft/Ready PR creation, and **fixing Codex PR review findings by default** (preserving single-writer ownership and Gemini-builds / GPT-reviews cross-model independence). Local Mac/Windows sessions remain optional and seamlessly interoperable (using `agy-codex` for local Codex CLI delegation on the same Issue, feature branch, and PR). The human merges releases into `main` and `staging`.
+- **Plane 2 — Static Code Quality & Codex Automation (`Codex GitHub PR` + `1 Engineering Dot`).** Standard PRs receive automatic cross-model review via **Codex GitHub PR Review** (`@codex review` guided by the repo's `AGENTS.md` `## Review guidelines`). For complex/high-risk work, one dedicated **Engineering Dot** ([DOT-PROFILE.md](DOT-PROFILE.md)) watches labeled Issues/PRs (`goldfish`, `deep-review`) and automatically dispatches fresh, isolated **Codex Cloud** tasks for Goldfish 4-part JSON verdicts and high-risk deep reviews (`@codex security review` + thermo-nuclear maintainability), posting sanitized `### Independent PR Review` receipts bound to `baseRefName`, `baseRefOid`, and `headRefOid`. `@codex` or the Dot pushes code fixes **only** on explicit writer handoff after AGY stops pushing (followed by fresh review and preview QA on the new head). Strict code/spec/PR/CI scope only—never overlaps Plane 3 Grok Bots.
+- **Plane 3 — Deployed Preview QA, Live Ops & Agency (`Grok Bots`).** Product repositories are read-only. The sole product GitHub write exception is Akiko Yosano's single `### Akiko Preview QA (Grok Bot)` PR comment. Draft it in chat and post or update it only after explicit human `Approve`. The human posts it if the connector cannot restrict Akiko to comments. Akiko reads the current-head Codex/Dot review receipt (`### Independent PR Review` or Codex GitHub PR review) first, skips static checks already covered, and owns live Vercel/Cloudflare preview QA. She runs browser checks directly against the identified deployment's immutable URL and issues `HOLD — FIX REQUIRED` if she cannot verify which deployment served the checks.
 - Katai owns live post-deploy infrastructure monitoring. Sigma and Tanizaki own post-merge social and media release packs. Atsushi prototypes with dummy data in `~/poc-workspace/<slug>/` and hands approved repository or deployment graduations to Plane 1. Only in the separate private `mark-ai-0420/grok-bots` repository may Kunikida and specialists open `grokbot/YYYY-MM-DD-<topic>` PRs. AGY Remote audits them and the human merges. Grok Bots use `grok-bots/BRIDGE.md` as their contract and need no duplicate copy of this skill.
 - **Public repo disclosure.** Across Issues, Issue updates, PR descriptions and review/QA comments, publish only a sanitized summary, a verifiable acceptance criterion that reveals no sensitive details, and sanitized workflow metadata. Keep sensitive security evidence, exposed endpoints and PII in private chat. Keep credentials and restricted preview details out of public handoffs.
 
@@ -55,9 +56,14 @@ python3 "$gate" --check-handoff --handoff-file launch-handoff.md \
 
 The example inventory contains two paths. Substitute the frozen paths, or omit the repeated arguments when it is empty. `--spec-hash` prints the digest. `--verify-verdict` prints the receipt and linked-spec lines. `--check-handoff` prints `OK (Spec SHA-256: <digest>)`.
 
-## Codex Cloud phase prompts
+## Review routing & Codex Cloud fallback prompts
 
-Replace each bracketed placeholder with exact input before launching. Materialize the pinned checkout, helper and needed inputs under authorized setup before the agent phase. Include Issue Markdown, schema content, linked-file inputs when needed, raw checks, and any required base/head Git objects locally. These prompts work with agent-phase outbound internet disabled. If any required input is unavailable, report the missing evidence in the task result.
+In default Cloud Option A mode:
+- **Standard PR review:** Let **Codex GitHub Automatic Review** (or comment `@codex review`) audit AGY Remote's PR directly inside GitHub using the repo's `AGENTS.md` `## Review guidelines`. AGY fixes findings on the same branch; Codex re-reviews the delta.
+- **Goldfish & high-risk deep review:** Label the Issue `goldfish` or the PR `deep-review` (or comment `@codex security review`) so the **Engineering Dot** ([DOT-PROFILE.md](DOT-PROFILE.md)) dispatches a fresh Codex Cloud task without manual copy/paste.
+- **Manual Codex Cloud fallback:** Use the self-contained offline prompts below whenever the Engineering Dot is unavailable or you explicitly assign a heavy cloud build directly to Codex Cloud.
+
+Replace each bracketed placeholder with exact input before launching manual Codex Cloud tasks. Materialize the pinned checkout, helper and needed inputs under authorized setup before the agent phase. Include Issue Markdown, schema content, linked-file inputs when needed, raw checks, and any required base/head Git objects locally. These prompts work with agent-phase outbound internet disabled. If any required input is unavailable, report the missing evidence in the task result.
 
 ### Goldfish pre-code review
 
@@ -81,7 +87,7 @@ Respect [owned files and applicable repo rules]. Run [checks] and return changed
 In one fresh read-only task with no builder history, independently audit [intent and criteria] for target [baseRefName]. Confirm both tip SHAs and inspect the full patch with git diff [baseRefOid]...[headRefOid] using those exact local Git objects. Reconcile its changed-file list with the supplied complete GitHub PR file list [paths]. Review correctness, criteria, regressions and maintainability using [connected callers and repo rules] and [raw check evidence]. For high risk combine that review with security/data and deep maintainability checks. Return APPROVE only with zero blocking findings and a reconciled file list, otherwise REQUEST CHANGES with severity, file:line where applicable, failure scenario and minimal remedy. Include the target branch, both tip SHAs, check evidence and coverage limits. Make no edits, launch no children, and do not publish or use outbound internet.
 ```
 
-Stop writers before post-code review. AGY verifies the reviewed `baseRefName`, `baseRefOid` and `headRefOid` against the current PR, then posts the sanitized `### Independent PR Review — <APPROVE | REQUEST CHANGES>` comment with all three fields, checks, findings and coverage limits. Keep sensitive repro details in private chat. A change to any of the three fields invalidates the receipt and merge authorization, including a retarget at the same base SHA. Update the branch as needed and obtain a fresh review. AGY owns the localhost verification and acceptance decision. The Codex receipt covers the code review, while Akiko verifies the deployed preview.
+Stop writers before post-code review. For standard PRs, verify Codex GitHub PR Review covered the current `baseRefName`, `baseRefOid`, and `headRefOid`; for high-risk PRs, require `@codex security review` or Engineering Dot / Codex Cloud deep-review parity (standard P0/P1 auto-review alone is insufficient for high risk). AGY or the Engineering Dot verifies `baseRefName`, `baseRefOid`, and `headRefOid` against the current PR, then posts the sanitized `### Independent PR Review — <APPROVE | REQUEST CHANGES>` comment with all three fields, checks, findings, and coverage limits. Keep sensitive repro details in private chat. A change to any of the three fields invalidates the receipt and merge authorization, including a retarget at the same base SHA. AGY fixes findings by default (single writer); update the branch and obtain a fresh review. AGY owns localhost verification and acceptance; Codex/Dot owns code review; Akiko owns deployed preview QA.
 
 ## PR body and merge gate
 
@@ -117,15 +123,20 @@ Verify the production URL from source (`metadataBase`, `package.json` homepage o
 
 1. **GitHub.** Enable an active branch ruleset on solo `main` (and the equivalent on `staging` when used). Require a PR with 0 approvals for solo work, restrict deletions, block force pushes, leave `Restrict updates` off, require CI status checks with **Require branches to be up to date before merging**, and turn repository auto-merge off. Configure at least one required status check so the up-to-date rule takes effect. Use GitHub Free for public repos or GitHub Pro for private personal repos. For organization repos, use the plan's ruleset support (Free for public repos, Team or Enterprise Cloud for private repos) and configure the team's required approvals and code-owner rules while preserving the same gates. Keep release actors subject to the ruleset. [GitHub ruleset availability](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets) · [Configure branch rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository)
 2. **AGY Remote.** Connect the target repo in a Remote project. Under Settings → General → Permissions → Remote, explicitly select the `Default` permission preset. In Customizations → Skills, add the whole `remote-workflow/` folder as a Personal Skill so the bundled script and schema are available. In the remote environment's persistent `~/.gemini/GEMINI.md`, add a pointer such as `Use the remote-workflow Personal Skill for Option A product engineering.` Use the repository's environment file for dependencies and localhost servers. [Antigravity Remote Agents](https://antigravity.google/docs/remote-agents/)
-3. **Codex Cloud.** Connect GitHub and create a Cloud environment for the target repo. Use setup to install the pinned runtime and dependencies and prepare any required offline task inputs. Keep agent-phase internet access off. Run a read-only smoke task at a known commit to confirm `HEAD`, inputs and tool availability before granting any scoped checkpoint permission. [Codex Cloud environments](https://learn.chatgpt.com/docs/environments/cloud-environment)
+3. **Codex GitHub PR Review & Engineering Dot.** Enable **Automatic review** in Codex GitHub settings for active product repos so `@codex review` runs on AGY Remote PRs using each repo's `AGENTS.md` `## Review guidelines`. Create one **Engineering Dot** from [DOT-PROFILE.md](DOT-PROFILE.md) connected to **GitHub only** (zero overlap with Grok Bots) to dispatch fresh Codex Cloud Goldfish and high-risk deep reviews automatically. Keep reusable Codex Cloud Environments configured with agent-phase internet off. [Codex Cloud environments](https://learn.chatgpt.com/docs/environments/cloud-environment)
 
-Add this pointer to the target repo's existing `AGENTS.md`:
+Add this pointer and `## Review guidelines` block to each target repo's `AGENTS.md` (Codex GitHub PR Review reads `## Review guidelines` automatically):
 
 ```markdown
 For Option A cloud work, follow the remote-workflow runbook supplied by AGY.
-Use the canonical GitHub Issue, the reviewed starting SHA and spec inputs,
-and the one authorized feature ref and PR. Keep sensitive evidence private.
-Only the human merges releases into main or staging in GitHub Mobile/Web.
+Use the canonical GitHub Issue, one active writer on the authorized feature ref and PR,
+and keep sensitive evidence private. AGY Remote builds and fixes review comments by default;
+only the human merges releases into main or staging in GitHub Mobile/Web.
+
+## Review guidelines
+- Verify acceptance criteria, callers, and regressions across the full three-dot PR diff.
+- Flag auth, RLS, secrets, PII leakage, destructive storage/migration risks, and unredacted public disclosures as blockers.
+- Flag missing tests, broken builds/types, or unnecessary complexity outside the requested scope.
 ```
 
 Example `.agents/environment.json` for a project with a Node lockfile and `dev` script. Substitute the target repo's install and local server commands, or omit `terminals` when no server is needed. Keep secrets in the platform's credential controls.
